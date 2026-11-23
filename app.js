@@ -32,6 +32,8 @@
   };
 
   let savedIds = storage.get("savedIds", []);
+  let projectName = storage.get("ledgerliftProjectName", "");
+  let projectAccounts = storage.get("ledgerliftProjectAccounts", []);
 
   // ----------------------------------------------------------
   // 2. Put the startup's name and pitch on the page.
@@ -227,6 +229,17 @@
   const statementPeriod = document.getElementById("statement-period");
   const statementEndDate = document.getElementById("statement-end-date");
   const financialStatementOutput = document.getElementById("financial-statement-output");
+  const projectNameForm = document.getElementById("project-name-form");
+  const projectNameInput = document.getElementById("project-name");
+  const projectStatus = document.getElementById("project-status");
+  const projectAccountForm = document.getElementById("project-account-form");
+  const projectAccountNameInput = document.getElementById("project-account-name");
+  const projectAccountTypeInput = document.getElementById("project-account-type");
+  const projectAccountStatus = document.getElementById("project-account-status");
+  const projectAccountHeading = document.getElementById("project-account-heading");
+  const projectAccountEmpty = document.getElementById("project-account-empty");
+  const projectAccountList = document.getElementById("project-account-list");
+  const accountOptions = document.getElementById("account-options");
   const closeBooksButton = document.getElementById("close-books-button");
   const closeBooksStatus = document.getElementById("close-books-status");
   const permanentAccountsTable = document.getElementById("permanent-accounts-table");
@@ -284,10 +297,26 @@
   const accountGroupOrder = ["Assets", "Liabilities", "Equity", "Revenue", "Expenses", "Other / Unclassified"];
 
   function isPpeAccount(account) {
+    const projectAccount = findProjectAccount(account);
+    if (projectAccount) return projectAccount.type === "Property, Plant, and Equipment";
     return /\b(vehicles?|machinery|equipment|land|buildings?|furniture)\b|accumulated depreciation/i.test(account);
   }
 
+  function findProjectAccount(account) {
+    const normalizedName = account.trim().toLowerCase();
+    return projectAccounts.find(function (item) {
+      return item.name.trim().toLowerCase() === normalizedName;
+    });
+  }
+
   function accountGroup(account) {
+    const projectAccount = findProjectAccount(account);
+    if (projectAccount) {
+      return projectAccount.type === "Property, Plant, and Equipment"
+        ? "Assets"
+        : projectAccount.type;
+    }
+
     const name = account.toLowerCase();
     if (/accumulated (depreciation|amortization)|allowance for doubtful|accounts receivable|receivable|cash|checking|savings|bank|inventory|prepaid|machinery|equipment|vehicle|building|land|furniture|supplies on hand/.test(name)) {
       return "Assets";
@@ -305,6 +334,57 @@
       return "Expenses";
     }
     return "Other / Unclassified";
+  }
+
+  function renderAccountOptions() {
+    accountOptions.querySelectorAll("[data-project-account]").forEach(function (option) {
+      option.remove();
+    });
+
+    const existing = new Set(Array.prototype.map.call(accountOptions.options, function (option) {
+      return option.value.trim().toLowerCase();
+    }));
+    projectAccounts.forEach(function (account) {
+      if (existing.has(account.name.trim().toLowerCase())) return;
+      const option = document.createElement("option");
+      option.value = account.name;
+      option.dataset.projectAccount = "true";
+      accountOptions.append(option);
+    });
+  }
+
+  function renderProjectAccounts() {
+    projectAccountHeading.textContent = projectName
+      ? projectName + " — chart of accounts"
+      : "Project accounts";
+    projectAccountEmpty.hidden = projectAccounts.length > 0;
+    projectAccountList.replaceChildren();
+
+    projectAccounts.forEach(function (account) {
+      const item = document.createElement("li");
+      item.className = "project-account-row";
+
+      const details = document.createElement("span");
+      details.textContent = account.name + " — " + account.type;
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "button secondary project-account-remove";
+      removeButton.textContent = "Remove";
+      removeButton.setAttribute("aria-label", "Remove " + account.name);
+      removeButton.addEventListener("click", function () {
+        projectAccounts = projectAccounts.filter(function (savedAccount) {
+          return savedAccount.name !== account.name;
+        });
+        storage.set("ledgerliftProjectAccounts", projectAccounts);
+        renderProjectAccounts();
+        renderAccountOptions();
+        renderPostedTransactions();
+      });
+
+      item.append(details, removeButton);
+      projectAccountList.append(item);
+    });
   }
 
   function getAccountBalances() {
@@ -1479,6 +1559,59 @@
     renderClosingBooks();
   });
 
+  projectNameInput.value = projectName;
+  projectNameForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!projectNameForm.checkValidity()) {
+      projectNameForm.reportValidity();
+      return;
+    }
+
+    projectName = projectNameInput.value.trim();
+    if (!projectName) {
+      projectStatus.textContent = "Enter a project or business name.";
+      projectNameInput.focus();
+      return;
+    }
+    storage.set("ledgerliftProjectName", projectName);
+    projectStatus.textContent = "Project saved. Add accounts to build your chart of accounts.";
+    renderProjectAccounts();
+  });
+
+  projectAccountForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!projectAccountForm.checkValidity()) {
+      projectAccountForm.reportValidity();
+      return;
+    }
+    if (!projectName) {
+      projectAccountStatus.textContent = "Save your project name before adding accounts.";
+      return;
+    }
+
+    const name = projectAccountNameInput.value.trim();
+    if (!name) {
+      projectAccountStatus.textContent = "Enter an account name.";
+      projectAccountNameInput.focus();
+      return;
+    }
+    if (findProjectAccount(name)) {
+      projectAccountStatus.textContent = "That account is already in your chart.";
+      return;
+    }
+
+    projectAccounts.push({
+      name: name,
+      type: projectAccountTypeInput.value
+    });
+    storage.set("ledgerliftProjectAccounts", projectAccounts);
+    projectAccountForm.reset();
+    projectAccountStatus.textContent = name + " added to your chart of accounts.";
+    renderProjectAccounts();
+    renderAccountOptions();
+    renderPostedTransactions();
+  });
+
   salesForm.addEventListener("input", updateSalesEntry);
   statementType.addEventListener("change", renderFinancialStatement);
   statementPeriod.addEventListener("change", renderFinancialStatement);
@@ -1565,6 +1698,8 @@
   addJournalEntryLine();
   salesDate.value = "";
   statementEndDate.value = todayForInput();
+  renderAccountOptions();
+  renderProjectAccounts();
   renderPostedTransactions();
   renderAdjustmentWorksheet();
   updateSalesEntry();

@@ -14,10 +14,11 @@
        Each link points to a "view" further down the page.
        ========================================================= -->
   <header class="site-header">
-    <a class="brand" href="#home" id="brand-name">LedgerLift</a>
+         <span class="brand" id="brand-name">LedgerLift</span>
     <nav aria-label="Main">
       <a href="#home">Home</a>
-      <a href="#explore">Workflow</a>
+      <a href="#explore">Example workflow</a>
+      <a href="#new-project">Start a project</a>
       <a href="#network">Network value</a>
       <a href="#about">About</a>
     </nav>
@@ -62,7 +63,6 @@
           <p class="lead" id="pitch">
             LedgerLift is an accounting AI agent concept for small business owners. It helps organize everyday transactions into journal entries and clear financial reports.
           </p>
-          <a class="button" href="#explore">Explore the process <span aria-hidden="true">&rarr;</span></a>
         </div>
         <aside class="hero-value" aria-labelledby="value-heading">
           <p class="hero-value-label" id="value-heading">Potential value</p>
@@ -75,106 +75,43 @@
         <div class="process-heading">
           <p class="eyebrow">How it works</p>
           <h2>From transaction to reviewed balances</h2>
-          <p class="muted">Open a step to see what happens next. Your entries carry through the reports.</p>
+          <p class="muted">Follow each step from transaction analysis through the final reports.</p>
         </div>
 
-        <div class="process-accordion">
-          <details class="workflow-dropdown" name="home-process" open>
-            <summary>
-              <span class="workflow-index">01</span>
-              <span class="workflow-summary"><strong>Analyze a transaction</strong><small>Describe a transaction and review suggested accounts.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Enter a short description. LedgerLift suggests a debit and credit based on the details you provide.</p>
-              <a href="#transaction-analyzer">Start transaction analysis <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-
-          <details class="workflow-dropdown" name="home-process">
-            <summary>
-              <span class="workflow-index">02</span>
-              <span class="workflow-summary"><strong>Create journal entries</strong><small>Record multiple accounts and keep debits and credits balanced.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Enter a transaction manually with as many account lines as needed, or post a suggested entry from the analyzer.</p>
-              <a href="#daily-sales">Open journal entries <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-
-          <details class="workflow-dropdown" name="home-process">
-            <summary>
-              <span class="workflow-index">03</span>
-              <span class="workflow-summary"><strong>Review the general ledger</strong><small>See posted activity grouped by account type.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Each posted journal line appears in its account's ledger with a running balance.</p>
-              <a href="#general-ledger">Open general ledger <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-
-          <details class="workflow-dropdown" name="home-process">
-            <summary>
-              <span class="workflow-index">04</span>
-              <span class="workflow-summary"><strong>Check the unadjusted trial balance</strong><small>Review balances before period-end adjustments.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Compare debit and credit balances from posted transactions before any adjustments are applied.</p>
-              <a href="#trial-balance">Open unadjusted trial balance <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-
-          <details class="workflow-dropdown" name="home-process">
-            <summary>
-              <span class="workflow-index">05</span>
-              <span class="workflow-summary"><strong>Analyze needed adjustments</strong><small>Review proposed period-end entries in the worksheet.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Describe common adjustments such as prepaid expenses, accrued payroll, deferred revenue, depreciation, or amortization.</p>
-              <a href="#adjustment-worksheet">Open adjustment worksheet <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-
-          <details class="workflow-dropdown" name="home-process">
-            <summary>
-              <span class="workflow-index">06</span>
-              <span class="workflow-summary"><strong>Review the adjusted trial balance</strong><small>See ending account balances after adjustments.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Journal entries and approved worksheet adjustments combine into the final adjusted balances.</p>
-              <a href="#adjusted-trial-balance">Open adjusted trial balance <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-
-          <details class="workflow-dropdown" name="home-process">
-            <summary>
-              <span class="workflow-index">07</span>
-              <span class="workflow-summary"><strong>Prepare financial statements</strong><small>Choose an income statement, balance sheet, or cash flow statement.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Generate a draft statement from the journal entries and adjustments you have recorded.</p>
-              <a href="#financial-statements">Choose a financial statement <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-
-          <details class="workflow-dropdown" name="home-process">
-            <summary>
-              <span class="workflow-index">08</span>
-              <span class="workflow-summary"><strong>Close the books</strong><small>Transfer revenue and expense balances to retained earnings.</small></span>
-              <span class="workflow-chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="workflow-dropdown-content">
-              <p>Post closing entries to zero temporary accounts for the next period, then review the balances that carry forward.</p>
-              <a href="#closing-books">Close the books <span aria-hidden="true">&rarr;</span></a>
-            </div>
-          </details>
-        </div>
+        <ol class="workflow-flow">
+          <li class="workflow-flow-step">
+            <span class="workflow-index">01</span>
+            <div><h3>Analyze a transaction</h3><p>Describe a transaction and review suggested accounts.</p></div>
+          </li>
+          <li class="workflow-flow-step">
+            <span class="workflow-index">02</span>
+            <div><h3>Create journal entries</h3><p>Record transactions with balanced debits and credits.</p></div>
+          </li>
+          <li class="workflow-flow-step">
+            <span class="workflow-index">03</span>
+            <div><h3>Review the general ledger</h3><p>See posted activity grouped by account.</p></div>
+          </li>
+          <li class="workflow-flow-step">
+            <span class="workflow-index">04</span>
+            <div><h3>Check the unadjusted trial balance</h3><p>Compare account balances before adjustments.</p></div>
+          </li>
+          <li class="workflow-flow-step">
+            <span class="workflow-index">05</span>
+            <div><h3>Analyze needed adjustments</h3><p>Review proposed period-end entries in the worksheet.</p></div>
+          </li>
+          <li class="workflow-flow-step">
+            <span class="workflow-index">06</span>
+            <div><h3>Review the adjusted trial balance</h3><p>See ending balances after adjustments.</p></div>
+          </li>
+          <li class="workflow-flow-step">
+            <span class="workflow-index">07</span>
+            <div><h3>Prepare financial statements</h3><p>Choose an income statement, balance sheet, or cash flow statement.</p></div>
+          </li>
+          <li class="workflow-flow-step">
+            <span class="workflow-index">08</span>
+            <div><h3>Close the books</h3><p>Transfer revenue and expense balances to retained earnings.</p></div>
+          </li>
+        </ol>
       </div>
     </section>
 
@@ -182,8 +119,8 @@
          VIEW 2: EXAMPLES — a list built from the fake data in data.js.
          ======================================================= -->
     <section id="explore" data-view hidden>
-      <h1>Accounting workflow</h1>
-      <p class="muted">No sample transactions are preloaded. Only transactions and adjustments you enter are recorded.</p>
+      <h1>Example workflow</h1>
+      <p class="muted">Try the accounting workflow with fictional transactions. Add entries and see how they carry through the ledger and reports; activity is saved in this browser.</p>
 
       <label class="search">
         <span>Search</span>
@@ -192,7 +129,7 @@
 
       <p class="muted" id="saved-count"></p>
       <div class="grid" id="listing-grid"></div>
-      <p class="empty" id="empty-message" hidden>No examples are preloaded. Start by analyzing or entering a transaction below.</p>
+      <p class="empty" id="empty-message" hidden>Use the steps below to try the workflow with fictional transactions.</p>
 
       <div class="example-workflow steps">
         <article class="card">
@@ -243,6 +180,50 @@
           <p>Zero revenue and expense accounts into retained earnings and review permanent balances.</p>
           <a class="button" href="#closing-books">Close the books</a>
         </article>
+      </div>
+      <p class="workflow-navigation">
+        <a class="button secondary" href="#new-project">Ready to build your own chart of accounts? Start a project</a>
+      </p>
+    </section>
+
+    <section id="new-project" data-view hidden>
+      <a class="back-link" href="#home">&larr; Back to home</a>
+      <h1>Start a new project</h1>
+      <p class="muted">Name your business project, then build a chart of accounts to use in journal entries and reports. This prototype saves project details in this browser only.</p>
+
+      <form class="project-setup card" id="project-name-form">
+        <label for="project-name">Project or business name</label>
+        <input id="project-name" type="text" maxlength="80" placeholder="Example: North Shore Bakery" required>
+        <button class="button" type="submit">Save project</button>
+        <p class="form-status" id="project-status" aria-live="polite"></p>
+      </form>
+
+      <div class="project-accounts-layout">
+        <form class="project-setup card" id="project-account-form">
+          <h2>Build your chart of accounts</h2>
+          <label for="project-account-name">Account name</label>
+          <input id="project-account-name" type="text" maxlength="80" placeholder="Example: Delivery Vehicles" required>
+          <label for="project-account-type">Account type</label>
+          <select id="project-account-type" required>
+            <option value="Assets">Assets</option>
+            <option value="Property, Plant, and Equipment">Property, Plant, and Equipment (PPE)</option>
+            <option value="Liabilities">Liabilities</option>
+            <option value="Equity">Equity</option>
+            <option value="Revenue">Revenue</option>
+            <option value="Expenses">Expenses</option>
+          </select>
+          <button class="button" type="submit">Add account</button>
+          <p class="form-status" id="project-account-status" aria-live="polite"></p>
+        </form>
+
+        <div class="project-accounts card">
+          <h2 id="project-account-heading">Project accounts</h2>
+          <p class="muted" id="project-account-empty">No custom accounts yet. Add accounts above; they will be available in journal entry account suggestions.</p>
+          <ul id="project-account-list"></ul>
+        </div>
+      </div>
+      <div class="workflow-navigation">
+        <a class="button" href="#explore">Try your accounts in the example workflow <span aria-hidden="true">&rarr;</span></a>
       </div>
     </section>
 
