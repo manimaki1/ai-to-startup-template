@@ -711,7 +711,8 @@ main > section[data-view] > h1 {
 .statement-picker label {
   font-weight: 650;
 }
-.statement-picker select {
+.statement-picker select,
+.statement-picker input[type="date"] {
   width: 100%;
   max-width: 460px;
   padding: 11px 38px 11px 12px;

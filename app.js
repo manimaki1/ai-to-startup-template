@@ -224,6 +224,8 @@
   const adjustmentTableLines = document.getElementById("adjustment-table-lines");
   const clearAdjustments = document.getElementById("clear-adjustments");
   const statementType = document.getElementById("statement-type");
+  const statementPeriod = document.getElementById("statement-period");
+  const statementEndDate = document.getElementById("statement-end-date");
   const financialStatementOutput = document.getElementById("financial-statement-output");
   const closeBooksButton = document.getElementById("close-books-button");
   const closeBooksStatus = document.getElementById("close-books-status");
@@ -240,6 +242,26 @@
   }
   let postedTransactions = storage.get("salesJournalTransactions", []);
   let adjustments = storage.get("adjustments", []);
+
+  function renameCombinedCashAccount(entries) {
+    let changed = false;
+    entries.forEach(function (entry) {
+      entry.lines.forEach(function (line) {
+        if (line[0] === "Cash & Bank") {
+          line[0] = "Cash";
+          changed = true;
+        }
+      });
+    });
+    return changed;
+  }
+
+  if (renameCombinedCashAccount(postedTransactions)) {
+    storage.set("salesJournalTransactions", postedTransactions);
+  }
+  if (renameCombinedCashAccount(adjustments)) {
+    storage.set("adjustments", adjustments);
+  }
 
   const analyzerForm = document.getElementById("analyzer-form");
   const transactionText = document.getElementById("transaction-text");
@@ -261,9 +283,13 @@
 
   const accountGroupOrder = ["Assets", "Liabilities", "Equity", "Revenue", "Expenses", "Other / Unclassified"];
 
+  function isPpeAccount(account) {
+    return /\b(vehicles?|machinery|equipment|land|buildings?|furniture)\b|accumulated depreciation/i.test(account);
+  }
+
   function accountGroup(account) {
     const name = account.toLowerCase();
-    if (/accumulated (depreciation|amortization)|allowance for doubtful|accounts receivable|receivable|cash|checking|savings|bank|inventory|prepaid|equipment|vehicle|building|land|furniture|supplies on hand/.test(name)) {
+    if (/accumulated (depreciation|amortization)|allowance for doubtful|accounts receivable|receivable|cash|checking|savings|bank|inventory|prepaid|machinery|equipment|vehicle|building|land|furniture|supplies on hand/.test(name)) {
       return "Assets";
     }
     if (/payable|loan|unearned revenue|deferred.*revenue|accrued.*(wage|salary|payroll)|accrued liabilit|liabilit/.test(name)) {
@@ -384,65 +410,84 @@
     let credit;
     let explanation;
     const paidOnCredit = /on credit|on account|invoice|bill/.test(lower);
+    const purchasedPpe = /\b(buy|buys|bought|purchase|purchases|purchased|acquire|acquires|acquired)\b/.test(lower)
+      && /\b(car|vehicle|automobile|auto|truck|van|machine|machinery|equipment|land|building|buildings)\b/.test(lower)
+      && !/\b(repair|maintenance)\b/.test(lower);
 
-    if (/loan|borrow/.test(lower)) {
-      debit = "Cash & Bank";
+    if (purchasedPpe) {
+      if (/\b(car|vehicle|automobile|auto|truck|van)\b/.test(lower)) {
+        debit = "Vehicles";
+      } else if (/\b(machine|machinery|equipment)\b/.test(lower)) {
+        debit = "Machinery and Equipment";
+      } else if (/\b(land)\b/.test(lower)) {
+        debit = "Land";
+      } else {
+        debit = "Buildings";
+      }
+      credit = /loan|borrow|financ/.test(lower)
+        ? "Loans / Notes Payable"
+        : paidOnCredit
+          ? "Accounts Payable"
+          : "Cash";
+      explanation = "The property, plant, or equipment purchase is recorded as an asset against cash or the related liability.";
+    } else if (/loan|borrow/.test(lower)) {
+      debit = "Cash";
       credit = "Loans / Notes Payable";
       explanation = "Borrowing money increases cash and creates a loan liability.";
     } else if (/owner|capital|investment|invest/.test(lower) && /contribut|invest|deposit/.test(lower)) {
-      debit = "Cash & Bank";
+      debit = "Cash";
       credit = /share|stock/.test(lower) ? "Common Stock" : "Owner's Capital";
       explanation = "Owner investment increases cash and owner's equity.";
     } else if (/customer|client/.test(lower) && /paid|payment|collected|received/.test(lower) && /invoice|receivable|on account/.test(lower)) {
-      debit = "Cash & Bank";
+      debit = "Cash";
       credit = "Accounts Receivable";
       explanation = "Receiving payment from a customer reduces accounts receivable and increases cash.";
     } else if (/paid|payment|buy|bought|purchase|expense|rent|utilities|supplies|inventory|bill|invoice|advertis|market|payroll|salary|wage|insurance|cogs|cost of goods sold/.test(lower)) {
       if (/inventory|goods for sale|goods to sell|items for resale/.test(lower)) {
         debit = "Inventory";
-        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash";
         explanation = paidOnCredit
           ? "Inventory bought on credit increases inventory and accounts payable."
           : "Buying inventory increases inventory and reduces cash.";
       } else if (/rent|utilit/.test(lower)) {
         debit = "Rent & Utilities";
-        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash";
         explanation = paidOnCredit
           ? "Rent or utilities incurred on credit creates an expense and accounts payable."
           : "Paying rent or utilities records an expense and reduces cash.";
       } else if (/advertis|market|promotion/.test(lower)) {
         debit = "Marketing & Advertising";
-        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash";
         explanation = "Marketing costs are recorded as an expense against cash or accounts payable.";
       } else if (/payroll|salary|wage|employee/.test(lower)) {
         debit = "Payroll / Salaries & Wages";
-        credit = paidOnCredit || /owed|accrued/.test(lower) ? "Tax & Payroll Liabilities" : "Cash & Bank";
+        credit = paidOnCredit || /owed|accrued/.test(lower) ? "Tax & Payroll Liabilities" : "Cash";
         explanation = "Payroll is recorded as an expense against cash or payroll liabilities.";
       } else if (/insurance/.test(lower)) {
         debit = /prepaid|advance/.test(lower) ? "Prepaid Expenses" : "Insurance Expense";
-        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash";
         explanation = "Insurance purchased is recorded as a prepaid asset or expense against cash or accounts payable.";
       } else if (/supplies|office/.test(lower)) {
         debit = /used|consumed|expense/.test(lower) ? "Office Supplies Expense" : "Office Supplies on Hand";
-        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash";
         explanation = "Office supplies are recorded as an asset or expense against cash or accounts payable.";
       } else if (/cogs|cost of goods sold/.test(lower)) {
         debit = "Cost of Goods Sold (COGS)";
         credit = "Inventory";
         explanation = "The cost of items sold is recorded as an expense and reduces inventory.";
       } else if (/service|consult|fee/.test(lower)) {
-        debit = paidOnCredit ? "Accounts Receivable" : "Cash & Bank";
+        debit = paidOnCredit ? "Accounts Receivable" : "Cash";
         credit = "Service Revenue / Fees Earned";
         explanation = "Service income is recorded against cash or accounts receivable.";
       } else if (/sale|sold|customer|product/.test(lower)) {
-        debit = paidOnCredit ? "Accounts Receivable" : "Cash & Bank";
+        debit = paidOnCredit ? "Accounts Receivable" : "Cash";
         credit = "Sales Revenue";
         explanation = "Sales income is recorded against cash or accounts receivable.";
       } else {
         return { error: "Could not identify an account pair. Add the transaction manually using the chart of accounts." };
       }
     } else if (/customer|client|sale|sold|service|revenue/.test(lower)) {
-      debit = /credit|invoice|on account|billed/.test(lower) ? "Accounts Receivable" : "Cash & Bank";
+      debit = /credit|invoice|on account|billed/.test(lower) ? "Accounts Receivable" : "Cash";
       credit = /service|consult|fee/.test(lower) ? "Service Revenue / Fees Earned" : "Sales Revenue";
       explanation = /credit|invoice|on account|billed/.test(lower)
         ? "The sale creates accounts receivable and records revenue."
@@ -943,8 +988,35 @@
     adjustedTrialBalanceStatus.classList.toggle("unbalanced", hasEntries && !isBalanced);
   }
 
+  function getStatementPeriodStart(endDate, periodType) {
+    const parts = endDate.split("-").map(Number);
+    const endYear = parts[0];
+    const endMonth = parts[1];
+    let startYear = endYear;
+    let startMonth;
+
+    if (periodType === "month") {
+      startMonth = endMonth;
+    } else if (periodType === "quarter") {
+      startMonth = ((endMonth + 9) % 12) + 1;
+      if (startMonth > endMonth) startYear -= 1;
+    } else {
+      startMonth = endMonth === 12 ? 1 : endMonth + 1;
+      if (endMonth !== 12) startYear -= 1;
+    }
+
+    return startYear + "-" + String(startMonth).padStart(2, "0") + "-01";
+  }
+
+  function formatStatementDate(date) {
+    return new Date(date + "T00:00:00").toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+  }
+
   function renderFinancialStatement() {
-    const balances = getAccountBalances();
     financialStatementOutput.replaceChildren();
 
     const statementNames = {
@@ -956,14 +1028,45 @@
     title.textContent = statementNames[statementType.value];
     const periodNote = document.createElement("p");
     periodNote.className = "muted";
-    periodNote.textContent = "Based on all journal entries and adjustments currently recorded.";
+    if (!statementEndDate.value) {
+      periodNote.textContent = "Choose a period end date to prepare this statement.";
+      financialStatementOutput.append(title, periodNote);
+      return;
+    }
+
+    const periodEnd = statementEndDate.value;
+    const periodStart = getStatementPeriodStart(periodEnd, statementPeriod.value);
+    const isBalanceSheet = statementType.value === "balance";
+    periodNote.textContent = isBalanceSheet
+      ? "As of " + formatStatementDate(periodEnd) + "."
+      : "For the fiscal " + statementPeriod.value + " ended " + formatStatementDate(periodEnd)
+        + " (" + formatStatementDate(periodStart) + " to " + formatStatementDate(periodEnd) + ").";
+
+    const statementTransactions = postedTransactions.filter(function (transaction) {
+      return transaction.date <= periodEnd && (isBalanceSheet || transaction.date >= periodStart);
+    });
+    const statementAdjustments = adjustments.filter(function (adjustment) {
+      return adjustment.date <= periodEnd && (isBalanceSheet || adjustment.date >= periodStart);
+    });
+    const balances = {};
+    function addLines(lines) {
+      lines.forEach(function (line) {
+        const account = line[0].trim();
+        if (!balances[account]) balances[account] = { debit: 0, credit: 0 };
+        balances[account].debit += Number(line[1]) || 0;
+        balances[account].credit += Number(line[2]) || 0;
+      });
+    }
+    statementTransactions.forEach(function (transaction) { addLines(transaction.lines); });
+    statementAdjustments.forEach(function (adjustment) { addLines(adjustment.lines); });
+
     financialStatementOutput.append(title, periodNote);
 
-    const hasEntries = postedTransactions.length > 0 || adjustments.length > 0;
+    const hasEntries = statementTransactions.length > 0 || statementAdjustments.length > 0;
     if (!hasEntries) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "No entries recorded yet. Add journal entries or adjustments to prepare this statement.";
+      empty.textContent = "No entries are recorded for the selected period.";
       financialStatementOutput.append(empty);
       return;
     }
@@ -1019,12 +1122,12 @@
       body.append(row);
     }
 
-    function appendAccounts(group, getAmount) {
+    function appendAccounts(group, getAmount, matchesAccount, heading) {
       const accounts = Object.keys(balances).filter(function (account) {
-        return accountGroup(account) === group;
+        return accountGroup(account) === group && (!matchesAccount || matchesAccount(account));
       }).sort(function (a, b) { return a.localeCompare(b); });
       if (accounts.length === 0) return 0;
-      addGroupHeading(group, 2);
+      addGroupHeading(heading || group, 2);
       return accounts.reduce(function (total, account) {
         const amount = getAmount(balances[account]);
         addAmountRow(account, amount);
@@ -1051,9 +1154,19 @@
       addAmountRow("Net income", netIncome, "statement-grand-total");
     } else if (statementType.value === "balance") {
       addHeader(["Account", "Amount"]);
-      const assets = appendAccounts("Assets", function (balance) {
+      const assetAmount = function (balance) {
         return balance.debit - balance.credit;
+      };
+      const otherAssets = appendAccounts("Assets", assetAmount, function (account) {
+        return !isPpeAccount(account);
       });
+      const propertyPlantAndEquipment = appendAccounts(
+        "Assets",
+        assetAmount,
+        isPpeAccount,
+        "Property, Plant, and Equipment"
+      );
+      const assets = otherAssets + propertyPlantAndEquipment;
       addAmountRow("Total assets", assets, "statement-total");
       const liabilities = appendAccounts("Liabilities", function (balance) {
         return balance.credit - balance.debit;
@@ -1092,7 +1205,7 @@
 
       function cashFlowActivity(account) {
         const name = account.toLowerCase();
-        if (/equipment|vehicle|building|land|furniture|fixed asset|long.term asset|accumulated depreciation|accumulated amortization/.test(name)) {
+        if (isPpeAccount(account) || /fixed asset|long.term asset|accumulated amortization/.test(name)) {
           return "Investing activities";
         }
         if (accountGroup(account) === "Equity" || /loan|notes payable|long.term debt/.test(name)) {
@@ -1137,8 +1250,8 @@
         });
       }
 
-      postedTransactions.forEach(collectCashFlows);
-      adjustments.forEach(collectCashFlows);
+      statementTransactions.forEach(collectCashFlows);
+      statementAdjustments.forEach(collectCashFlows);
 
       let netCashChange = 0;
       Object.keys(flows).forEach(function (activity) {
@@ -1368,6 +1481,8 @@
 
   salesForm.addEventListener("input", updateSalesEntry);
   statementType.addEventListener("change", renderFinancialStatement);
+  statementPeriod.addEventListener("change", renderFinancialStatement);
+  statementEndDate.addEventListener("change", renderFinancialStatement);
   analyzerForm.addEventListener("submit", function (event) {
     event.preventDefault();
     if (!analyzerForm.checkValidity()) {
@@ -1424,8 +1539,10 @@
     postedTransactions.push(transaction);
     storage.set("salesJournalTransactions", postedTransactions);
     renderPostedTransactions();
-    formStatus.textContent = "Journal entry added \u2713";
-    descriptionInput.value = "";
+    salesForm.reset();
+    window.requestAnimationFrame(function () {
+      formStatus.textContent = "Journal entry added \u2713";
+    });
   });
   salesForm.addEventListener("reset", function () {
     window.requestAnimationFrame(function () {
@@ -1447,6 +1564,7 @@
   addJournalEntryLine();
   addJournalEntryLine();
   salesDate.value = "";
+  statementEndDate.value = todayForInput();
   renderPostedTransactions();
   renderAdjustmentWorksheet();
   updateSalesEntry();

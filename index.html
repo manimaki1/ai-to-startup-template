@@ -322,7 +322,7 @@
           </button>
 
           <datalist id="account-options">
-            <option value="Cash &amp; Bank">
+            <option value="Cash">
             <option value="Checking Account">
             <option value="Savings Account">
             <option value="Petty Cash">
@@ -330,6 +330,7 @@
             <option value="Inventory">
             <option value="Prepaid Expenses">
             <option value="Equipment">
+            <option value="Machinery and Equipment">
             <option value="Vehicles">
             <option value="Buildings">
             <option value="Land">
@@ -564,7 +565,15 @@
           <option value="balance">Balance sheet</option>
           <option value="cash-flow">Cash flow statement</option>
         </select>
-        <p class="muted">Draft reports use all recorded entries. Review the account classifications and dates before relying on them.</p>
+        <label for="statement-period">Fiscal period</label>
+        <select id="statement-period">
+          <option value="month">Month</option>
+          <option value="quarter">Quarter</option>
+          <option value="year">Year</option>
+        </select>
+        <label for="statement-end-date">Period ended</label>
+        <input id="statement-end-date" type="date" required>
+        <p class="muted">Income and cash flow statements include activity for the selected period. The balance sheet shows balances as of the period end.</p>
       </div>
       <div class="financial-statement card" id="financial-statement-output" aria-live="polite"></div>
       <div class="workflow-navigation">
