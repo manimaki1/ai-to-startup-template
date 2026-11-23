@@ -17,39 +17,163 @@
     <a class="brand" href="#home" id="brand-name">LedgerLift</a>
     <nav aria-label="Main">
       <a href="#home">Home</a>
-      <a href="#explore">Examples</a>
+      <a href="#explore">Workflow</a>
       <a href="#network">Network value</a>
       <a href="#about">About</a>
     </nav>
   </header>
 
   <main>
+    <nav class="workflow-progress" id="workflow-progress" aria-label="Accounting workflow steps" hidden>
+      <a href="#transaction-analyzer" data-workflow-step="transaction-analyzer">
+        <span class="step-number">1</span><span>Analyze</span>
+      </a>
+      <a href="#daily-sales" data-workflow-step="daily-sales">
+        <span class="step-number">2</span><span>Journal</span>
+      </a>
+      <a href="#general-ledger" data-workflow-step="general-ledger">
+        <span class="step-number">3</span><span>Ledger</span>
+      </a>
+      <a href="#trial-balance" data-workflow-step="trial-balance">
+        <span class="step-number">4</span><span>Unadjusted TB</span>
+      </a>
+      <a href="#adjustment-worksheet" data-workflow-step="adjustment-worksheet">
+        <span class="step-number">5</span><span>Adjustments</span>
+      </a>
+      <a href="#adjusted-trial-balance" data-workflow-step="adjusted-trial-balance">
+        <span class="step-number">6</span><span>Adjusted TB</span>
+      </a>
+      <a href="#financial-statements" data-workflow-step="financial-statements">
+        <span class="step-number">7</span><span>Statements</span>
+      </a>
+      <a href="#closing-books" data-workflow-step="closing-books">
+        <span class="step-number">8</span><span>Close books</span>
+      </a>
+    </nav>
 
     <!-- =======================================================
          VIEW 1: HOME — what you do, for whom, and why it matters.
          ======================================================= -->
     <section id="home" data-view>
       <div class="hero">
-        <p class="eyebrow">Accounting for small businesses</p>
-        <h1 id="tagline">Less bookkeeping. Clearer books.</h1>
-        <p class="lead" id="pitch">
-          LedgerLift is an accounting AI agent for small business owners. It automates journal entries, trial balances, adjusting entries, and financial statement preparation to reduce manual accounting work and make month-end easier.
-        </p>
-        <a class="button" href="#explore">Explore examples</a>
+        <div class="hero-copy">
+          <p class="eyebrow">Accounting support for small businesses</p>
+          <h1 id="tagline">Less bookkeeping. Clearer books.</h1>
+          <p class="lead" id="pitch">
+            LedgerLift is an accounting AI agent concept for small business owners. It helps organize everyday transactions into journal entries and clear financial reports.
+          </p>
+          <a class="button" href="#explore">Explore the process <span aria-hidden="true">&rarr;</span></a>
+        </div>
+        <aside class="hero-value" aria-labelledby="value-heading">
+          <p class="hero-value-label" id="value-heading">Potential value</p>
+          <p id="value-proposition">By reducing repetitive bookkeeping and making month-end records easier to review, LedgerLift could give owners more time to focus on running their business.</p>
+          <p class="hero-note">A student prototype concept. It does not provide real accounting services.</p>
+        </aside>
       </div>
 
-      <div class="steps">
-        <div class="card">
-          <h2>1. Bring in transactions</h2>
-          <p>Start with sales, bills, and expenses from a small business's books.</p>
+      <div class="home-process">
+        <div class="process-heading">
+          <p class="eyebrow">How it works</p>
+          <h2>From transaction to reviewed balances</h2>
+          <p class="muted">Open a step to see what happens next. Your entries carry through the reports.</p>
         </div>
-        <div class="card">
-          <h2>2. Prepare the accounting</h2>
-          <p>The agent drafts journal entries and adjustments, then organizes account balances.</p>
-        </div>
-        <div class="card">
-          <h2>3. Review clear reports</h2>
-          <p>Owners get draft trial balances and financial statements to check before using them.</p>
+
+        <div class="process-accordion">
+          <details class="workflow-dropdown" name="home-process" open>
+            <summary>
+              <span class="workflow-index">01</span>
+              <span class="workflow-summary"><strong>Analyze a transaction</strong><small>Describe a transaction and review suggested accounts.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Enter a short description. LedgerLift suggests a debit and credit based on the details you provide.</p>
+              <a href="#transaction-analyzer">Start transaction analysis <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
+
+          <details class="workflow-dropdown" name="home-process">
+            <summary>
+              <span class="workflow-index">02</span>
+              <span class="workflow-summary"><strong>Create journal entries</strong><small>Record multiple accounts and keep debits and credits balanced.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Enter a transaction manually with as many account lines as needed, or post a suggested entry from the analyzer.</p>
+              <a href="#daily-sales">Open journal entries <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
+
+          <details class="workflow-dropdown" name="home-process">
+            <summary>
+              <span class="workflow-index">03</span>
+              <span class="workflow-summary"><strong>Review the general ledger</strong><small>See posted activity grouped by account type.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Each posted journal line appears in its account's ledger with a running balance.</p>
+              <a href="#general-ledger">Open general ledger <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
+
+          <details class="workflow-dropdown" name="home-process">
+            <summary>
+              <span class="workflow-index">04</span>
+              <span class="workflow-summary"><strong>Check the unadjusted trial balance</strong><small>Review balances before period-end adjustments.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Compare debit and credit balances from posted transactions before any adjustments are applied.</p>
+              <a href="#trial-balance">Open unadjusted trial balance <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
+
+          <details class="workflow-dropdown" name="home-process">
+            <summary>
+              <span class="workflow-index">05</span>
+              <span class="workflow-summary"><strong>Analyze needed adjustments</strong><small>Review proposed period-end entries in the worksheet.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Describe common adjustments such as prepaid expenses, accrued payroll, deferred revenue, depreciation, or amortization.</p>
+              <a href="#adjustment-worksheet">Open adjustment worksheet <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
+
+          <details class="workflow-dropdown" name="home-process">
+            <summary>
+              <span class="workflow-index">06</span>
+              <span class="workflow-summary"><strong>Review the adjusted trial balance</strong><small>See ending account balances after adjustments.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Journal entries and approved worksheet adjustments combine into the final adjusted balances.</p>
+              <a href="#adjusted-trial-balance">Open adjusted trial balance <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
+
+          <details class="workflow-dropdown" name="home-process">
+            <summary>
+              <span class="workflow-index">07</span>
+              <span class="workflow-summary"><strong>Prepare financial statements</strong><small>Choose an income statement, balance sheet, or cash flow statement.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Generate a draft statement from the journal entries and adjustments you have recorded.</p>
+              <a href="#financial-statements">Choose a financial statement <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
+
+          <details class="workflow-dropdown" name="home-process">
+            <summary>
+              <span class="workflow-index">08</span>
+              <span class="workflow-summary"><strong>Close the books</strong><small>Transfer revenue and expense balances to retained earnings.</small></span>
+              <span class="workflow-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="workflow-dropdown-content">
+              <p>Post closing entries to zero temporary accounts for the next period, then review the balances that carry forward.</p>
+              <a href="#closing-books">Close the books <span aria-hidden="true">&rarr;</span></a>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -101,6 +225,24 @@
           <p>Review the unadjusted balances, then describe and analyze period-end adjustments.</p>
           <a class="button" href="#adjustment-worksheet">Open worksheet</a>
         </article>
+        <article class="card">
+          <span class="tag">Step 6</span>
+          <h2>Review the adjusted trial balance</h2>
+          <p>Check ending account balances after posted adjustments.</p>
+          <a class="button" href="#adjusted-trial-balance">Open adjusted trial balance</a>
+        </article>
+        <article class="card">
+          <span class="tag">Step 7</span>
+          <h2>Prepare financial statements</h2>
+          <p>Choose an income statement, balance sheet, or cash flow statement.</p>
+          <a class="button" href="#financial-statements">Choose a statement</a>
+        </article>
+        <article class="card">
+          <span class="tag">Step 8</span>
+          <h2>Close the books</h2>
+          <p>Zero revenue and expense accounts into retained earnings and review permanent balances.</p>
+          <a class="button" href="#closing-books">Close the books</a>
+        </article>
       </div>
     </section>
 
@@ -136,7 +278,7 @@
             </thead>
             <tbody id="analysis-lines"></tbody>
           </table>
-          <button class="button" type="button" id="use-analyzed-entry">Use in journal entry</button>
+          <button class="button" type="button" id="use-analyzed-entry">Post suggested entry</button>
         </div>
       </div>
 
@@ -180,14 +322,39 @@
           </button>
 
           <datalist id="account-options">
-            <option value="Cash">
-            <option value="Accounts receivable">
-            <option value="Sales revenue">
-            <option value="Sales tax payable">
-            <option value="Card processing fees">
-            <option value="Office supplies">
-            <option value="Rent expense">
-            <option value="Accounts payable">
+            <option value="Cash &amp; Bank">
+            <option value="Checking Account">
+            <option value="Savings Account">
+            <option value="Petty Cash">
+            <option value="Accounts Receivable">
+            <option value="Inventory">
+            <option value="Prepaid Expenses">
+            <option value="Equipment">
+            <option value="Vehicles">
+            <option value="Buildings">
+            <option value="Land">
+            <option value="Furniture">
+            <option value="Accumulated Depreciation">
+            <option value="Accumulated Amortization">
+            <option value="Accounts Payable">
+            <option value="Loans / Notes Payable">
+            <option value="Tax &amp; Payroll Liabilities">
+            <option value="Deferred (Unearned) Revenue">
+            <option value="Owner's Capital">
+            <option value="Common Stock">
+            <option value="Retained Earnings">
+            <option value="Sales Revenue">
+            <option value="Service Revenue / Fees Earned">
+            <option value="Other Income">
+            <option value="Cost of Goods Sold (COGS)">
+            <option value="Payroll / Salaries &amp; Wages">
+            <option value="Rent &amp; Utilities">
+            <option value="Marketing &amp; Advertising">
+            <option value="Office Supplies on Hand">
+            <option value="Office Supplies Expense">
+            <option value="Insurance Expense">
+            <option value="Depreciation Expense">
+            <option value="Amortization Expense">
           </datalist>
 
           <div class="form-actions">
@@ -337,9 +504,103 @@
       </div>
 
       <div class="workflow-navigation">
-        <a class="button" href="#trial-balance" aria-label="Return to unadjusted trial balance">
-          Return to unadjusted trial balance <span aria-hidden="true">&rarr;</span>
+        <a class="button" href="#adjusted-trial-balance" aria-label="Go to adjusted trial balance">
+          Go to adjusted trial balance <span aria-hidden="true">&rarr;</span>
         </a>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         ADJUSTED TRIAL BALANCE — posted entries plus adjustments.
+         ======================================================= -->
+    <section id="adjusted-trial-balance" data-view hidden>
+      <a class="back-link" href="#adjustment-worksheet">&larr; Back to adjustment worksheet</a>
+
+      <div class="trial-balance card">
+        <div class="journal-heading">
+          <h2>Adjusted trial balance</h2>
+          <span class="tag">After adjustments</span>
+        </div>
+        <p class="muted" id="adjusted-trial-balance-empty">Post journal entries and add adjustments to calculate adjusted balances.</p>
+        <table id="adjusted-trial-balance-table" hidden>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Debit</th>
+              <th>Credit</th>
+            </tr>
+          </thead>
+          <tbody id="adjusted-trial-balance-lines"></tbody>
+          <tfoot>
+            <tr>
+              <th>Totals</th>
+              <td id="adjusted-trial-debit-total">$0.00</td>
+              <td id="adjusted-trial-credit-total">$0.00</td>
+            </tr>
+          </tfoot>
+        </table>
+        <p class="muted account-group-note">Accounts are grouped by name; custom account names that cannot be identified appear under Other / Unclassified.</p>
+        <p class="balance-status" id="adjusted-trial-balance-status" aria-live="polite"></p>
+      </div>
+
+      <div class="workflow-navigation">
+        <a class="button secondary" href="#trial-balance">View unadjusted trial balance</a>
+        <a class="button" href="#financial-statements">Prepare financial statements <span aria-hidden="true">&rarr;</span></a>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         FINANCIAL STATEMENTS — one area with a statement picker.
+         ======================================================= -->
+    <section id="financial-statements" data-view hidden>
+      <a class="back-link" href="#adjusted-trial-balance">&larr; Back to adjusted trial balance</a>
+      <h1>Financial statements</h1>
+      <p class="muted">Choose a statement to prepare from the recorded journal entries and adjustments.</p>
+
+      <div class="statement-picker card">
+        <label for="statement-type">Statement</label>
+        <select id="statement-type">
+          <option value="income">Income statement</option>
+          <option value="balance">Balance sheet</option>
+          <option value="cash-flow">Cash flow statement</option>
+        </select>
+        <p class="muted">Draft reports use all recorded entries. Review the account classifications and dates before relying on them.</p>
+      </div>
+      <div class="financial-statement card" id="financial-statement-output" aria-live="polite"></div>
+      <div class="workflow-navigation">
+        <a class="button" href="#closing-books">Close the books <span aria-hidden="true">&rarr;</span></a>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         CLOSE THE BOOKS — close temporary accounts and carry
+         permanent account balances into the next period.
+         ======================================================= -->
+    <section id="closing-books" data-view hidden>
+      <a class="back-link" href="#financial-statements">&larr; Back to financial statements</a>
+      <h1>Close the books</h1>
+      <p class="muted">Post closing entries to zero revenue and expense accounts by transferring the period's net income or loss to Retained Earnings. Asset, liability, and equity balances carry forward.</p>
+
+      <div class="statement-picker card closing-action">
+        <div>
+          <h2>Close temporary accounts</h2>
+          <p class="muted">This adds a closing journal entry to your ledger. Review the financial statements first; you can remove the closing entry from the journal history if needed.</p>
+        </div>
+        <button class="button" type="button" id="close-books-button">Post closing entries</button>
+        <p class="balance-status" id="close-books-status" aria-live="polite"></p>
+      </div>
+
+      <div class="financial-statement card permanent-balances">
+        <h2>Permanent account balances</h2>
+        <p class="muted">Balances carried forward after recorded journal entries, adjustments, and closing entries.</p>
+        <p class="empty" id="permanent-accounts-empty">Permanent account balances will appear here after you record activity.</p>
+        <table class="statement-table" id="permanent-accounts-table" hidden>
+          <thead>
+            <tr><th>Account</th><th>Balance</th></tr>
+          </thead>
+          <tbody id="permanent-account-lines"></tbody>
+        </table>
+        <p class="muted statement-note">Account types are inferred from account names. Review classifications and balances before relying on them.</p>
       </div>
     </section>
 

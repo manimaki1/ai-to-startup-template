@@ -13,7 +13,8 @@
 const STARTUP = {
   name: "LedgerLift",
   tagline: "Less bookkeeping. Clearer books.",
-  pitch: "LedgerLift is an accounting AI agent for small business owners. It automates journal entries, trial balances, adjusting entries, and financial statement preparation to reduce manual accounting work and make month-end easier."
+  pitch: "LedgerLift is an accounting AI agent concept for small business owners. It helps organize everyday transactions into journal entries and clear financial reports.",
+  value: "By reducing repetitive bookkeeping and making month-end records easier to review, LedgerLift could give owners more time to focus on running their business."
 };
 
 const LISTINGS = [];

@@ -40,10 +40,23 @@
   document.getElementById("brand-name").textContent = STARTUP.name;
   document.getElementById("tagline").textContent = STARTUP.tagline;
   document.getElementById("pitch").textContent = STARTUP.pitch;
+  document.getElementById("value-proposition").textContent = STARTUP.value;
 
   // ----------------------------------------------------------
   // 3. Views: show one section at a time, based on the #link in the address bar.
   // ----------------------------------------------------------
+  const workflowStepIds = [
+    "transaction-analyzer",
+    "daily-sales",
+    "general-ledger",
+    "trial-balance",
+    "adjustment-worksheet",
+    "adjusted-trial-balance",
+    "financial-statements",
+    "closing-books"
+  ];
+  const workflowProgress = document.getElementById("workflow-progress");
+
   function showView() {
     const requested = (window.location.hash || "#home").slice(1);
     const views = document.querySelectorAll("[data-view]");
@@ -56,12 +69,23 @@
       view.hidden = view.id !== current;
     });
 
-    document.querySelectorAll("nav a").forEach(function (link) {
-      const navView = current === "daily-sales" || current === "trial-balance" || current === "transaction-analyzer" || current === "general-ledger" || current === "adjustment-worksheet"
+    document.querySelectorAll(".site-header nav a").forEach(function (link) {
+      const navView = current === "daily-sales" || current === "trial-balance" || current === "adjusted-trial-balance" || current === "financial-statements" || current === "transaction-analyzer" || current === "general-ledger" || current === "adjustment-worksheet"
         ? "explore"
         : current;
       if (link.getAttribute("href") === "#" + navView) {
         link.setAttribute("aria-current", "page");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+
+    const activeStep = workflowStepIds.indexOf(current);
+    workflowProgress.hidden = activeStep === -1;
+    workflowProgress.querySelectorAll("[data-workflow-step]").forEach(function (link, index) {
+      link.classList.toggle("is-complete", index < activeStep);
+      if (index === activeStep) {
+        link.setAttribute("aria-current", "step");
       } else {
         link.removeAttribute("aria-current");
       }
@@ -177,6 +201,12 @@
   const trialDebitTotal = document.getElementById("trial-debit-total");
   const trialCreditTotal = document.getElementById("trial-credit-total");
   const trialBalanceStatus = document.getElementById("trial-balance-status");
+  const adjustedTrialBalanceTable = document.getElementById("adjusted-trial-balance-table");
+  const adjustedTrialBalanceEmpty = document.getElementById("adjusted-trial-balance-empty");
+  const adjustedTrialBalanceLines = document.getElementById("adjusted-trial-balance-lines");
+  const adjustedTrialDebitTotal = document.getElementById("adjusted-trial-debit-total");
+  const adjustedTrialCreditTotal = document.getElementById("adjusted-trial-credit-total");
+  const adjustedTrialBalanceStatus = document.getElementById("adjusted-trial-balance-status");
   const generalLedgerTable = document.getElementById("general-ledger-table");
   const generalLedgerEmpty = document.getElementById("general-ledger-empty");
   const generalLedgerLines = document.getElementById("general-ledger-lines");
@@ -193,6 +223,13 @@
   const adjustmentTableEmpty = document.getElementById("adjustment-table-empty");
   const adjustmentTableLines = document.getElementById("adjustment-table-lines");
   const clearAdjustments = document.getElementById("clear-adjustments");
+  const statementType = document.getElementById("statement-type");
+  const financialStatementOutput = document.getElementById("financial-statement-output");
+  const closeBooksButton = document.getElementById("close-books-button");
+  const closeBooksStatus = document.getElementById("close-books-status");
+  const permanentAccountsTable = document.getElementById("permanent-accounts-table");
+  const permanentAccountsEmpty = document.getElementById("permanent-accounts-empty");
+  const permanentAccountLines = document.getElementById("permanent-account-lines");
 
   if (storage.get("ledgerDataVersion", 0) < 2) {
     savedIds = [];
@@ -226,10 +263,10 @@
 
   function accountGroup(account) {
     const name = account.toLowerCase();
-    if (/accumulated depreciation|allowance for doubtful|accounts receivable|receivable|cash|checking|bank|inventory|prepaid|equipment|vehicle|building|land|furniture|supplies$|^supplies$/.test(name)) {
+    if (/accumulated (depreciation|amortization)|allowance for doubtful|accounts receivable|receivable|cash|checking|savings|bank|inventory|prepaid|equipment|vehicle|building|land|furniture|supplies on hand/.test(name)) {
       return "Assets";
     }
-    if (/payable|loan|unearned revenue|accrued liabilit|liabilit/.test(name)) {
+    if (/payable|loan|unearned revenue|deferred.*revenue|accrued.*(wage|salary|payroll)|accrued liabilit|liabilit/.test(name)) {
       return "Liabilities";
     }
     if (/equity|capital|retained earnings|common stock|owner|drawings|dividend/.test(name)) {
@@ -238,10 +275,26 @@
     if (/revenue|income|sales|fees earned/.test(name)) {
       return "Revenue";
     }
-    if (/expense|depreciation|bad debt|cost of goods sold|utilities|rent|wages|salary|insurance/.test(name)) {
+    if (/expense|depreciation|amortization|bad debt|cost of goods sold|cogs|utilities|rent|wages|salary|payroll|insurance|marketing|advertising|office supplies/.test(name)) {
       return "Expenses";
     }
     return "Other / Unclassified";
+  }
+
+  function getAccountBalances() {
+    const balances = {};
+    function addLines(lines) {
+      lines.forEach(function (line) {
+        const account = line[0].trim();
+        if (!balances[account]) balances[account] = { debit: 0, credit: 0 };
+        balances[account].debit += Number(line[1]) || 0;
+        balances[account].credit += Number(line[2]) || 0;
+      });
+    }
+
+    postedTransactions.forEach(function (transaction) { addLines(transaction.lines); });
+    adjustments.forEach(function (adjustment) { addLines(adjustment.lines); });
+    return balances;
   }
 
   function todayForInput() {
@@ -263,50 +316,49 @@
       return { error: "Include a positive dollar amount, such as $350 or 350 dollars." };
     }
 
-    let debit = "Adjustment expense";
-    let credit = "Accumulated depreciation";
-    let explanation = "This adjustment recognizes depreciation expense and increases accumulated depreciation.";
+    let debit;
+    let credit;
+    let explanation;
 
     if (/prepaid|insurance|rent|supplies/.test(lower) && /used|expired|consumed|expense|month|period/.test(lower)) {
-      debit = "Prepaid expense";
-      credit = "Prepaid expense";
       if (/supplies/.test(lower)) {
-        debit = "Supplies expense";
-        credit = "Supplies";
+        debit = "Office Supplies Expense";
+        credit = "Office Supplies on Hand";
         explanation = "Consumed supplies become an expense and reduce the supplies asset.";
       } else if (/insurance/.test(lower)) {
-        debit = "Insurance expense";
-        credit = "Prepaid insurance";
+        debit = "Insurance Expense";
+        credit = "Prepaid Expenses";
         explanation = "The expired portion of prepaid insurance becomes insurance expense.";
       } else {
-        debit = "Rent expense";
-        credit = "Prepaid rent";
+        debit = "Rent & Utilities";
+        credit = "Prepaid Expenses";
         explanation = "The expired portion of prepaid rent becomes rent expense.";
       }
+    } else if (/receivable|accrued revenue|earned.*not|service.*not paid/.test(lower)) {
+      debit = "Accounts Receivable";
+      credit = "Service Revenue / Fees Earned";
+      explanation = "Revenue earned but not yet billed increases accounts receivable.";
     } else if (/accrued|owed|payable|earned.*employee|wage|salary/.test(lower)) {
-      debit = /wage|salary|employee/.test(lower) ? "Wages expense" : "Accrued expense";
-      credit = /wage|salary|employee/.test(lower) ? "Wages payable" : "Accrued liabilities";
+      if (!/wage|salary|payroll|employee/.test(lower)) {
+        return { error: "This adjustment needs an account pair that isn't in the supported chart. Try payroll, prepaid expenses, unearned revenue, depreciation, or amortization." };
+      }
+      debit = "Payroll / Salaries & Wages";
+      credit = "Tax & Payroll Liabilities";
       explanation = "The expense has been incurred but is not yet paid, so a liability is recorded.";
     } else if (/unearned|deferred|advance|prepayment/.test(lower)) {
-      debit = "Unearned revenue";
-      credit = "Sales revenue";
+      debit = "Deferred (Unearned) Revenue";
+      credit = /service|consult|fee/.test(lower) ? "Service Revenue / Fees Earned" : "Sales Revenue";
       explanation = "Earned unearned revenue reduces the liability and recognizes revenue.";
-    } else if (/receivable|accrued revenue|earned.*not|service.*not paid/.test(lower)) {
-      debit = "Accounts receivable";
-      credit = "Sales revenue";
-      explanation = "Revenue earned but not yet billed increases accounts receivable.";
+    } else if (/amortization|amortize/.test(lower)) {
+      debit = "Amortization Expense";
+      credit = "Accumulated Amortization";
+      explanation = "Amortization records an expense and reduces the related intangible asset.";
     } else if (/depreciation|depreciate/.test(lower)) {
-      debit = "Depreciation expense";
-      credit = "Accumulated depreciation";
+      debit = "Depreciation Expense";
+      credit = "Accumulated Depreciation";
       explanation = "Depreciation records an expense and increases the contra-asset account.";
-    } else if (/bad debt|allowance|uncollectible/.test(lower)) {
-      debit = "Bad debt expense";
-      credit = "Allowance for doubtful accounts";
-      explanation = "Estimated uncollectible accounts create an expense and an allowance contra-asset.";
     } else {
-      debit = "Adjustment expense";
-      credit = "Adjustment payable";
-      explanation = "Review this suggested adjustment and verify the accounts with the course instructor.";
+      return { error: "Could not identify a supported adjustment. Try prepaid expenses, accrued payroll, deferred revenue, depreciation, or amortization." };
     }
 
     return {
@@ -328,54 +380,75 @@
       };
     }
 
-    let debit = "Cash";
-    let credit = "Sales revenue";
-    let explanation = "Cash is received and the business records sales revenue.";
+    let debit;
+    let credit;
+    let explanation;
+    const paidOnCredit = /on credit|on account|invoice|bill/.test(lower);
 
     if (/loan|borrow/.test(lower)) {
-      debit = "Cash";
-      credit = "Loan payable";
+      debit = "Cash & Bank";
+      credit = "Loans / Notes Payable";
       explanation = "Borrowing money increases cash and creates a loan liability.";
-    } else if (/owner|capital|investment|invest/.test(lower)) {
-      debit = "Cash";
-      credit = "Owner's equity";
+    } else if (/owner|capital|investment|invest/.test(lower) && /contribut|invest|deposit/.test(lower)) {
+      debit = "Cash & Bank";
+      credit = /share|stock/.test(lower) ? "Common Stock" : "Owner's Capital";
       explanation = "Owner investment increases cash and owner's equity.";
-    } else if (/paid|payment|buy|bought|purchase|expense|rent|supplies|bill|invoice/.test(lower)) {
-      if (/customer|client|invoice|accounts receivable|receivable/.test(lower) && /paid|payment|collected|received/.test(lower)) {
-        debit = "Cash";
-        credit = "Accounts receivable";
-        explanation = "Receiving payment from a customer reduces accounts receivable and increases cash.";
-      } else if (/rent/.test(lower)) {
-        debit = "Rent expense";
-        credit = /cash|paid/.test(lower) ? "Cash" : "Accounts payable";
-        explanation = /cash|paid/.test(lower)
-          ? "Paying rent records an expense and reduces cash."
-          : "Rent incurred on credit creates an expense and a liability.";
+    } else if (/customer|client/.test(lower) && /paid|payment|collected|received/.test(lower) && /invoice|receivable|on account/.test(lower)) {
+      debit = "Cash & Bank";
+      credit = "Accounts Receivable";
+      explanation = "Receiving payment from a customer reduces accounts receivable and increases cash.";
+    } else if (/paid|payment|buy|bought|purchase|expense|rent|utilities|supplies|inventory|bill|invoice|advertis|market|payroll|salary|wage|insurance|cogs|cost of goods sold/.test(lower)) {
+      if (/inventory|goods for sale|goods to sell|items for resale/.test(lower)) {
+        debit = "Inventory";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        explanation = paidOnCredit
+          ? "Inventory bought on credit increases inventory and accounts payable."
+          : "Buying inventory increases inventory and reduces cash.";
+      } else if (/rent|utilit/.test(lower)) {
+        debit = "Rent & Utilities";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        explanation = paidOnCredit
+          ? "Rent or utilities incurred on credit creates an expense and accounts payable."
+          : "Paying rent or utilities records an expense and reduces cash.";
+      } else if (/advertis|market|promotion/.test(lower)) {
+        debit = "Marketing & Advertising";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        explanation = "Marketing costs are recorded as an expense against cash or accounts payable.";
+      } else if (/payroll|salary|wage|employee/.test(lower)) {
+        debit = "Payroll / Salaries & Wages";
+        credit = paidOnCredit || /owed|accrued/.test(lower) ? "Tax & Payroll Liabilities" : "Cash & Bank";
+        explanation = "Payroll is recorded as an expense against cash or payroll liabilities.";
+      } else if (/insurance/.test(lower)) {
+        debit = /prepaid|advance/.test(lower) ? "Prepaid Expenses" : "Insurance Expense";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        explanation = "Insurance purchased is recorded as a prepaid asset or expense against cash or accounts payable.";
       } else if (/supplies|office/.test(lower)) {
-        debit = "Office supplies";
-        credit = /on credit|on account|invoice|bill/.test(lower) ? "Accounts payable" : "Cash";
-        explanation = /on credit|on account|invoice|bill/.test(lower)
-          ? "Supplies purchased on credit increase supplies and accounts payable."
-          : "Purchasing supplies records an asset and reduces cash.";
-      } else if (/on credit|on account|invoice|bill/.test(lower)) {
-        debit = "Expense";
-        credit = "Accounts payable";
-        explanation = "An expense incurred on credit creates a liability.";
+        debit = /used|consumed|expense/.test(lower) ? "Office Supplies Expense" : "Office Supplies on Hand";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash & Bank";
+        explanation = "Office supplies are recorded as an asset or expense against cash or accounts payable.";
+      } else if (/cogs|cost of goods sold/.test(lower)) {
+        debit = "Cost of Goods Sold (COGS)";
+        credit = "Inventory";
+        explanation = "The cost of items sold is recorded as an expense and reduces inventory.";
+      } else if (/service|consult|fee/.test(lower)) {
+        debit = paidOnCredit ? "Accounts Receivable" : "Cash & Bank";
+        credit = "Service Revenue / Fees Earned";
+        explanation = "Service income is recorded against cash or accounts receivable.";
+      } else if (/sale|sold|customer|product/.test(lower)) {
+        debit = paidOnCredit ? "Accounts Receivable" : "Cash & Bank";
+        credit = "Sales Revenue";
+        explanation = "Sales income is recorded against cash or accounts receivable.";
       } else {
-        debit = "Expense";
-        credit = "Cash";
-        explanation = "The payment records an expense and reduces cash.";
+        return { error: "Could not identify an account pair. Add the transaction manually using the chart of accounts." };
       }
     } else if (/customer|client|sale|sold|service|revenue/.test(lower)) {
-      if (/credit|invoice|on account|billed/.test(lower)) {
-        debit = "Accounts receivable";
-        credit = "Sales revenue";
-        explanation = "A credit sale creates a customer receivable and records sales revenue.";
-      } else {
-        debit = "Cash";
-        credit = "Sales revenue";
-        explanation = "A cash sale increases cash and records sales revenue.";
-      }
+      debit = /credit|invoice|on account|billed/.test(lower) ? "Accounts Receivable" : "Cash & Bank";
+      credit = /service|consult|fee/.test(lower) ? "Service Revenue / Fees Earned" : "Sales Revenue";
+      explanation = /credit|invoice|on account|billed/.test(lower)
+        ? "The sale creates accounts receivable and records revenue."
+        : "The cash sale records revenue.";
+    } else {
+      return { error: "Could not identify an account pair. Add the transaction manually using the chart of accounts." };
     }
 
     return {
@@ -610,6 +683,9 @@
     renderGeneralLedger();
     renderAdjustmentWorksheet();
     renderTrialBalance();
+    renderAdjustedTrialBalance();
+    renderFinancialStatement();
+    renderClosingBooks();
   }
 
   function renderGeneralLedger() {
@@ -792,6 +868,428 @@
     trialBalanceStatus.classList.toggle("unbalanced", hasEntries && !isBalanced);
   }
 
+  function renderAdjustedTrialBalance() {
+    const balances = {};
+
+    function addLines(lines) {
+      lines.forEach(function (line) {
+        const account = line[0].trim();
+        if (!balances[account]) balances[account] = { debit: 0, credit: 0 };
+        balances[account].debit += Number(line[1]) || 0;
+        balances[account].credit += Number(line[2]) || 0;
+      });
+    }
+
+    postedTransactions.forEach(function (transaction) {
+      addLines(transaction.lines);
+    });
+    adjustments.forEach(function (adjustment) {
+      addLines(adjustment.lines);
+    });
+
+    const balancesByGroup = {};
+    accountGroupOrder.forEach(function (group) {
+      balancesByGroup[group] = [];
+    });
+    adjustedTrialBalanceLines.replaceChildren();
+
+    let totalDebits = 0;
+    let totalCredits = 0;
+    Object.keys(balances).forEach(function (account) {
+      const net = Math.round((balances[account].debit - balances[account].credit) * 100) / 100;
+      const debit = Math.max(net, 0);
+      const credit = Math.max(-net, 0);
+      totalDebits += debit;
+      totalCredits += credit;
+
+      const row = document.createElement("tr");
+      const accountCell = document.createElement("td");
+      const debitCell = document.createElement("td");
+      const creditCell = document.createElement("td");
+      accountCell.textContent = account;
+      debitCell.textContent = debit ? money(debit) : "\u2014";
+      creditCell.textContent = credit ? money(credit) : "\u2014";
+      row.append(accountCell, debitCell, creditCell);
+      balancesByGroup[accountGroup(account)].push(row);
+    });
+
+    accountGroupOrder.forEach(function (group) {
+      if (balancesByGroup[group].length === 0) return;
+      const heading = document.createElement("tr");
+      heading.className = "account-group-heading";
+      const headingCell = document.createElement("th");
+      headingCell.colSpan = 3;
+      headingCell.textContent = group;
+      heading.append(headingCell);
+      adjustedTrialBalanceLines.append(heading);
+      balancesByGroup[group].forEach(function (row) {
+        adjustedTrialBalanceLines.append(row);
+      });
+    });
+
+    const hasEntries = postedTransactions.length > 0 || adjustments.length > 0;
+    adjustedTrialBalanceTable.hidden = !hasEntries;
+    adjustedTrialBalanceEmpty.hidden = hasEntries;
+    adjustedTrialDebitTotal.textContent = money(totalDebits);
+    adjustedTrialCreditTotal.textContent = money(totalCredits);
+
+    const difference = totalDebits - totalCredits;
+    const isBalanced = hasEntries && Math.abs(difference) < 0.005;
+    adjustedTrialBalanceStatus.textContent = isBalanced
+      ? "Balanced \u2713"
+      : hasEntries
+        ? "Out of balance: " + money(Math.abs(difference))
+        : "";
+    adjustedTrialBalanceStatus.classList.toggle("unbalanced", hasEntries && !isBalanced);
+  }
+
+  function renderFinancialStatement() {
+    const balances = getAccountBalances();
+    financialStatementOutput.replaceChildren();
+
+    const statementNames = {
+      income: "Income statement",
+      balance: "Balance sheet",
+      "cash-flow": "Cash flow statement"
+    };
+    const title = document.createElement("h2");
+    title.textContent = statementNames[statementType.value];
+    const periodNote = document.createElement("p");
+    periodNote.className = "muted";
+    periodNote.textContent = "Based on all journal entries and adjustments currently recorded.";
+    financialStatementOutput.append(title, periodNote);
+
+    const hasEntries = postedTransactions.length > 0 || adjustments.length > 0;
+    if (!hasEntries) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "No entries recorded yet. Add journal entries or adjustments to prepare this statement.";
+      financialStatementOutput.append(empty);
+      return;
+    }
+
+    const table = document.createElement("table");
+    table.className = "statement-table";
+    const head = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    const body = document.createElement("tbody");
+
+    function addHeader(columns) {
+      columns.forEach(function (column) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = column;
+        headerRow.append(cell);
+      });
+      head.append(headerRow);
+      table.append(head, body);
+    }
+
+    function addGroupHeading(label, columnCount) {
+      const row = document.createElement("tr");
+      row.className = "account-group-heading";
+      const cell = document.createElement("th");
+      cell.colSpan = columnCount;
+      cell.textContent = label;
+      row.append(cell);
+      body.append(row);
+    }
+
+    function addAmountRow(label, amount, className) {
+      const row = document.createElement("tr");
+      if (className) row.className = className;
+      const account = document.createElement("td");
+      const value = document.createElement("td");
+      account.textContent = label;
+      value.textContent = money(amount);
+      row.append(account, value);
+      body.append(row);
+    }
+
+    function addActivityRow(activity, accountName, amount, className) {
+      const row = document.createElement("tr");
+      if (className) row.className = className;
+      const activityCell = document.createElement("td");
+      const accountCell = document.createElement("td");
+      const amountCell = document.createElement("td");
+      activityCell.textContent = activity;
+      accountCell.textContent = accountName;
+      amountCell.textContent = money(amount);
+      row.append(activityCell, accountCell, amountCell);
+      body.append(row);
+    }
+
+    function appendAccounts(group, getAmount) {
+      const accounts = Object.keys(balances).filter(function (account) {
+        return accountGroup(account) === group;
+      }).sort(function (a, b) { return a.localeCompare(b); });
+      if (accounts.length === 0) return 0;
+      addGroupHeading(group, 2);
+      return accounts.reduce(function (total, account) {
+        const amount = getAmount(balances[account]);
+        addAmountRow(account, amount);
+        return total + amount;
+      }, 0);
+    }
+
+    let netIncome = 0;
+    const hasUnclassified = Object.keys(balances).some(function (account) {
+      return accountGroup(account) === "Other / Unclassified";
+    });
+
+    if (statementType.value === "income") {
+      addHeader(["Account", "Amount"]);
+      const revenue = appendAccounts("Revenue", function (balance) {
+        return balance.credit - balance.debit;
+      });
+      const expenses = appendAccounts("Expenses", function (balance) {
+        return balance.debit - balance.credit;
+      });
+      netIncome = revenue - expenses;
+      addAmountRow("Total revenue", revenue, "statement-total");
+      addAmountRow("Total expenses", expenses, "statement-total");
+      addAmountRow("Net income", netIncome, "statement-grand-total");
+    } else if (statementType.value === "balance") {
+      addHeader(["Account", "Amount"]);
+      const assets = appendAccounts("Assets", function (balance) {
+        return balance.debit - balance.credit;
+      });
+      addAmountRow("Total assets", assets, "statement-total");
+      const liabilities = appendAccounts("Liabilities", function (balance) {
+        return balance.credit - balance.debit;
+      });
+      addAmountRow("Total liabilities", liabilities, "statement-total");
+      const equity = appendAccounts("Equity", function (balance) {
+        return balance.credit - balance.debit;
+      });
+      const revenue = Object.keys(balances).filter(function (account) {
+        return accountGroup(account) === "Revenue";
+      }).reduce(function (total, account) {
+        return total + balances[account].credit - balances[account].debit;
+      }, 0);
+      const expenses = Object.keys(balances).filter(function (account) {
+        return accountGroup(account) === "Expenses";
+      }).reduce(function (total, account) {
+        return total + balances[account].debit - balances[account].credit;
+      }, 0);
+      netIncome = revenue - expenses;
+      if (Math.abs(netIncome) > 0.005) {
+        addAmountRow("Current period net income", netIncome);
+      }
+      addAmountRow("Total equity", equity + netIncome, "statement-total");
+      addAmountRow("Total liabilities and equity", liabilities + equity + netIncome, "statement-grand-total");
+    } else {
+      addHeader(["Activity", "Account", "Net cash flow"]);
+      const flows = {
+        "Operating activities": {},
+        "Investing activities": {},
+        "Financing activities": {}
+      };
+
+      function isCashAccount(account) {
+        return /cash|checking|savings|bank/.test(account.toLowerCase());
+      }
+
+      function cashFlowActivity(account) {
+        const name = account.toLowerCase();
+        if (/equipment|vehicle|building|land|furniture|fixed asset|long.term asset|accumulated depreciation|accumulated amortization/.test(name)) {
+          return "Investing activities";
+        }
+        if (accountGroup(account) === "Equity" || /loan|notes payable|long.term debt/.test(name)) {
+          return "Financing activities";
+        }
+        return "Operating activities";
+      }
+
+      function collectCashFlows(entry) {
+        const cashChange = entry.lines.reduce(function (change, line) {
+          if (!isCashAccount(line[0])) return change;
+          return change + (Number(line[1]) || 0) - (Number(line[2]) || 0);
+        }, 0);
+        if (Math.abs(cashChange) < 0.005) return;
+
+        const counterparts = {};
+        entry.lines.forEach(function (line) {
+          if (isCashAccount(line[0])) return;
+          const amount = cashChange > 0 ? Number(line[2]) || 0 : Number(line[1]) || 0;
+          if (amount <= 0) return;
+          const activity = cashFlowActivity(line[0]);
+          if (!counterparts[activity]) counterparts[activity] = {};
+          counterparts[activity][line[0]] = (counterparts[activity][line[0]] || 0) + amount;
+        });
+
+        const totalCounterparts = Object.keys(counterparts).reduce(function (sum, activity) {
+          return sum + Object.keys(counterparts[activity]).reduce(function (subtotal, account) {
+            return subtotal + counterparts[activity][account];
+          }, 0);
+        }, 0);
+        if (totalCounterparts === 0) {
+          flows["Operating activities"]["Other cash activity"] =
+            (flows["Operating activities"]["Other cash activity"] || 0) + cashChange;
+          return;
+        }
+
+        Object.keys(counterparts).forEach(function (activity) {
+          Object.keys(counterparts[activity]).forEach(function (account) {
+            const amount = cashChange * counterparts[activity][account] / totalCounterparts;
+            flows[activity][account] = (flows[activity][account] || 0) + amount;
+          });
+        });
+      }
+
+      postedTransactions.forEach(collectCashFlows);
+      adjustments.forEach(collectCashFlows);
+
+      let netCashChange = 0;
+      Object.keys(flows).forEach(function (activity) {
+        const accounts = Object.keys(flows[activity]).sort(function (a, b) { return a.localeCompare(b); });
+        if (accounts.length === 0) return;
+        addGroupHeading(activity, 3);
+        const subtotal = accounts.reduce(function (total, account) {
+          const amount = flows[activity][account];
+          addActivityRow("", account, amount);
+          return total + amount;
+        }, 0);
+        addActivityRow("Net " + activity.toLowerCase(), "", subtotal, "statement-total");
+        netCashChange += subtotal;
+      });
+      addActivityRow("Net change in cash", "", netCashChange, "statement-grand-total");
+    }
+
+    financialStatementOutput.append(table);
+    const note = document.createElement("p");
+    note.className = "muted statement-note";
+    note.textContent = statementType.value === "cash-flow"
+      ? "Cash flows are estimated from recorded cash and bank entries. Opening cash balances are not included."
+      : "Accounts are grouped by their names. Other / Unclassified accounts are excluded from statement totals.";
+    if (hasUnclassified && statementType.value !== "cash-flow") {
+      note.textContent += " Review unclassified accounts in the trial balance.";
+    }
+    financialStatementOutput.append(note);
+  }
+
+  function getClosingEntryLines() {
+    const balances = getAccountBalances();
+    const lines = [];
+    let closingDebits = 0;
+    let closingCredits = 0;
+
+    Object.keys(balances).forEach(function (account) {
+      const group = accountGroup(account);
+      if (group !== "Revenue" && group !== "Expenses") return;
+
+      const netDebit = Math.round((balances[account].debit - balances[account].credit) * 100) / 100;
+      if (Math.abs(netDebit) < 0.005) return;
+
+      const debit = netDebit < 0 ? -netDebit : 0;
+      const credit = netDebit > 0 ? netDebit : 0;
+      lines.push([account, debit, credit]);
+      closingDebits += debit;
+      closingCredits += credit;
+    });
+
+    const retainedEarnings = Object.keys(balances).find(function (account) {
+      return /^retained earnings$/i.test(account);
+    }) || "Retained Earnings";
+    const retainedEarningsChange = Math.round((closingDebits - closingCredits) * 100) / 100;
+    if (retainedEarningsChange > 0.005) {
+      lines.push([retainedEarnings, 0, retainedEarningsChange]);
+    } else if (retainedEarningsChange < -0.005) {
+      lines.push([retainedEarnings, -retainedEarningsChange, 0]);
+    }
+
+    return lines;
+  }
+
+  function renderClosingBooks() {
+    const balances = getAccountBalances();
+    const permanentGroups = {
+      Assets: [],
+      Liabilities: [],
+      Equity: []
+    };
+
+    Object.keys(balances).forEach(function (account) {
+      const group = accountGroup(account);
+      if (!permanentGroups[group]) return;
+
+      const netDebit = balances[account].debit - balances[account].credit;
+      const balance = group === "Assets" ? netDebit : -netDebit;
+      if (Math.abs(balance) < 0.005) return;
+      permanentGroups[group].push({ account: account, balance: balance });
+    });
+
+    permanentAccountLines.replaceChildren();
+    let hasPermanentBalances = false;
+    Object.keys(permanentGroups).forEach(function (group) {
+      const accounts = permanentGroups[group].sort(function (a, b) {
+        return a.account.localeCompare(b.account);
+      });
+      if (accounts.length === 0) return;
+      hasPermanentBalances = true;
+
+      const heading = document.createElement("tr");
+      heading.className = "account-group-heading";
+      const headingCell = document.createElement("th");
+      headingCell.colSpan = 2;
+      headingCell.textContent = group;
+      heading.append(headingCell);
+      permanentAccountLines.append(heading);
+
+      const total = accounts.reduce(function (sum, account) {
+        const row = document.createElement("tr");
+        const name = document.createElement("td");
+        const amount = document.createElement("td");
+        name.textContent = account.account;
+        amount.textContent = money(account.balance);
+        row.append(name, amount);
+        permanentAccountLines.append(row);
+        return sum + account.balance;
+      }, 0);
+
+      const totalRow = document.createElement("tr");
+      totalRow.className = "statement-total";
+      const totalLabel = document.createElement("td");
+      const totalAmount = document.createElement("td");
+      totalLabel.textContent = "Total " + group.toLowerCase();
+      totalAmount.textContent = money(total);
+      totalRow.append(totalLabel, totalAmount);
+      permanentAccountLines.append(totalRow);
+    });
+
+    const closingLines = getClosingEntryLines();
+    closeBooksButton.disabled = closingLines.length === 0;
+    closeBooksStatus.textContent = closingLines.length > 0
+      ? "Ready to close temporary account balances."
+      : postedTransactions.length > 0 || adjustments.length > 0
+        ? "No temporary account balances are currently available to close."
+        : "Record journal entries or adjustments before closing the books.";
+
+    permanentAccountsTable.hidden = !hasPermanentBalances;
+    permanentAccountsEmpty.hidden = hasPermanentBalances;
+  }
+
+  closeBooksButton.addEventListener("click", function () {
+    const closingLines = getClosingEntryLines();
+    if (closingLines.length === 0) {
+      renderClosingBooks();
+      return;
+    }
+    if (!window.confirm("Post closing entries to zero revenue and expense accounts and transfer the net result to Retained Earnings?")) {
+      return;
+    }
+
+    postedTransactions.push({
+      id: Date.now(),
+      description: "Closing entries — transfer net income or loss to retained earnings",
+      date: todayForInput(),
+      lines: closingLines
+    });
+    storage.set("salesJournalTransactions", postedTransactions);
+    renderPostedTransactions();
+    closeBooksStatus.textContent = "Closing entry posted. Revenue and expense accounts are zeroed for the next period.";
+  });
+
   adjustmentForm.addEventListener("submit", function (event) {
     event.preventDefault();
     if (!adjustmentForm.checkValidity()) {
@@ -852,6 +1350,9 @@
     storage.set("adjustments", adjustments);
     renderAdjustmentWorksheet();
     renderTrialBalance();
+    renderAdjustedTrialBalance();
+    renderFinancialStatement();
+    renderClosingBooks();
     adjustmentStatus.textContent = "Adjustment added to the worksheet.";
   });
 
@@ -860,9 +1361,13 @@
     storage.set("adjustments", adjustments);
     renderAdjustmentWorksheet();
     renderTrialBalance();
+    renderAdjustedTrialBalance();
+    renderFinancialStatement();
+    renderClosingBooks();
   });
 
   salesForm.addEventListener("input", updateSalesEntry);
+  statementType.addEventListener("change", renderFinancialStatement);
   analyzerForm.addEventListener("submit", function (event) {
     event.preventDefault();
     if (!analyzerForm.checkValidity()) {
