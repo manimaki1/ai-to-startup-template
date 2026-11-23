@@ -58,8 +58,8 @@
          VIEW 2: EXAMPLES — a list built from the fake data in data.js.
          ======================================================= -->
     <section id="explore" data-view hidden>
-      <h1>Accounting examples</h1>
-      <p class="muted">These sample workflows and business figures are fictional. They come from <code>data.js</code>.</p>
+      <h1>Accounting workflow</h1>
+      <p class="muted">No sample transactions are preloaded. Only transactions and adjustments you enter are recorded.</p>
 
       <label class="search">
         <span>Search</span>
@@ -68,7 +68,83 @@
 
       <p class="muted" id="saved-count"></p>
       <div class="grid" id="listing-grid"></div>
-      <p class="empty" id="empty-message" hidden>Nothing matches your search.</p>
+      <p class="empty" id="empty-message" hidden>No examples are preloaded. Start by analyzing or entering a transaction below.</p>
+
+      <div class="example-workflow steps">
+        <article class="card">
+          <span class="tag">Step 1</span>
+          <h2>Analyze a transaction</h2>
+          <p>Describe or paste a transaction and LedgerLift will suggest a journal entry.</p>
+          <a class="button" href="#transaction-analyzer">Analyze transaction</a>
+        </article>
+        <article class="card">
+          <span class="tag">Step 2</span>
+          <h2>Enter a transaction</h2>
+          <p>Create a balanced journal entry from a debit account, credit account, and amount.</p>
+          <a class="button" href="#daily-sales">Open journal entry</a>
+        </article>
+        <article class="card">
+          <span class="tag">Step 3</span>
+          <h2>Review the general ledger</h2>
+          <p>Posted journal lines are grouped into account entries with running balances.</p>
+          <a class="button" href="#general-ledger">Open general ledger</a>
+        </article>
+        <article class="card">
+          <span class="tag">Step 4</span>
+          <h2>Review the unadjusted trial balance</h2>
+          <p>Check balances from posted transactions before entering any adjustments.</p>
+          <a class="button" href="#trial-balance">Open trial balance</a>
+        </article>
+        <article class="card">
+          <span class="tag">Step 5</span>
+          <h2>Identify needed adjustments</h2>
+          <p>Review the unadjusted balances, then describe and analyze period-end adjustments.</p>
+          <a class="button" href="#adjustment-worksheet">Open worksheet</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         TRANSACTION ANALYZER — text to suggested journal entry.
+         ======================================================= -->
+    <section id="transaction-analyzer" data-view hidden>
+      <a class="back-link" href="#explore">&larr; Back to examples</a>
+
+      <div class="journal-layout">
+        <form class="journal-form card" id="analyzer-form">
+          <label for="transaction-text">Describe the transaction</label>
+          <textarea id="transaction-text" rows="6" maxlength="500" placeholder="Example: The business paid $450 for office supplies with cash." required></textarea>
+
+          <div class="form-actions">
+            <button class="button" type="submit">Analyze transaction</button>
+            <button class="button secondary" type="reset">Clear</button>
+          </div>
+          <p class="form-status" id="analyzer-status" aria-live="polite"></p>
+        </form>
+
+        <div class="analysis-preview card" id="analysis-preview" hidden>
+          <span class="tag">Suggested journal entry</span>
+          <h2 id="analysis-title">Transaction analysis</h2>
+          <p id="analysis-explanation" class="muted"></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Debit</th>
+                <th>Credit</th>
+              </tr>
+            </thead>
+            <tbody id="analysis-lines"></tbody>
+          </table>
+          <button class="button" type="button" id="use-analyzed-entry">Use in journal entry</button>
+        </div>
+      </div>
+
+      <div class="workflow-navigation">
+        <a class="button" href="#daily-sales" aria-label="Go to journal entries">
+          Go to journal entry <span aria-hidden="true">&rarr;</span>
+        </a>
+      </div>
     </section>
 
     <!-- =======================================================
@@ -76,8 +152,6 @@
          ======================================================= -->
     <section id="daily-sales" data-view hidden>
       <a class="back-link" href="#explore">&larr; Back to examples</a>
-      <h1>Create a journal entry</h1>
-      <p class="muted">Enter a fictional transaction to create a balanced double-entry journal entry. This is a prototype, not real accounting software.</p>
 
       <div class="journal-layout">
         <form class="journal-form card" id="sales-form">
@@ -87,11 +161,23 @@
           <label for="sales-date">Transaction date</label>
           <input id="sales-date" type="date" required>
 
-          <label for="debit-account">Debit account</label>
-          <input id="debit-account" type="text" maxlength="80" list="account-options" placeholder="Example: Cash" required>
-
-          <label for="credit-account">Credit account</label>
-          <input id="credit-account" type="text" maxlength="80" list="account-options" placeholder="Example: Sales revenue" required>
+          <label>Journal entry lines</label>
+          <div class="journal-input-table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Account</th>
+                  <th scope="col">Debit</th>
+                  <th scope="col">Credit</th>
+                  <th scope="col"><span class="sr-only">Remove line</span></th>
+                </tr>
+              </thead>
+              <tbody id="journal-input-lines"></tbody>
+            </table>
+          </div>
+          <button class="button secondary add-journal-line" id="add-journal-line" type="button" aria-label="Add journal entry line">
+            <span aria-hidden="true">+</span> Add line
+          </button>
 
           <datalist id="account-options">
             <option value="Cash">
@@ -104,15 +190,9 @@
             <option value="Accounts payable">
           </datalist>
 
-          <label for="card-sales">Amount</label>
-          <div class="money-input">
-            <span>$</span>
-            <input id="card-sales" type="number" min="0.01" step="0.01" value="1840" required>
-          </div>
-
           <div class="form-actions">
             <button class="button" type="submit">Add journal entry</button>
-            <button class="button secondary" type="reset">Reset sample</button>
+            <button class="button secondary" type="reset">Clear form</button>
           </div>
           <p class="form-status" id="form-status" aria-live="polite"></p>
         </form>
@@ -150,6 +230,156 @@
         </div>
         <p class="muted" id="journal-empty">No transactions have been added yet.</p>
         <div class="journal-history-list" id="journal-history"></div>
+      </div>
+
+      <div class="workflow-navigation">
+        <a class="button" href="#general-ledger" aria-label="Go to general ledger">
+          Go to general ledger <span aria-hidden="true">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         GENERAL LEDGER — all posted transaction lines.
+         ======================================================= -->
+    <section id="general-ledger" data-view hidden>
+      <a class="back-link" href="#daily-sales">&larr; Back to journal entries</a>
+
+      <div class="general-ledger card">
+        <div class="journal-heading">
+          <h2>General ledger</h2>
+          <span class="tag">Live</span>
+        </div>
+        <p class="muted" id="general-ledger-empty">No transactions have been posted yet.</p>
+        <table id="general-ledger-table" hidden>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Account</th>
+              <th>Debit</th>
+              <th>Credit</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody id="general-ledger-lines"></tbody>
+        </table>
+        <p class="muted account-group-note">Accounts are grouped by name; custom account names that cannot be identified appear under Other / Unclassified.</p>
+      </div>
+
+      <div class="workflow-navigation">
+        <a class="button" href="#trial-balance" aria-label="Go to unadjusted trial balance">
+          Go to unadjusted trial balance <span aria-hidden="true">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         ADJUSTMENT WORKSHEET — period-end adjustment analysis.
+         ======================================================= -->
+    <section id="adjustment-worksheet" data-view hidden>
+      <a class="back-link" href="#trial-balance">&larr; Back to unadjusted trial balance</a>
+
+      <div class="journal-layout">
+        <form class="journal-form card" id="adjustment-form">
+          <label for="adjustment-text">Describe the needed adjustment</label>
+          <textarea id="adjustment-text" rows="6" maxlength="500" placeholder="Example: Record $350 of depreciation for the month." required></textarea>
+
+          <label for="adjustment-date">Adjustment date</label>
+          <input id="adjustment-date" type="date" required>
+
+          <div class="form-actions">
+            <button class="button" type="submit">Analyze adjustment</button>
+            <button class="button secondary" type="reset">Clear</button>
+          </div>
+          <p class="form-status" id="adjustment-status" aria-live="polite"></p>
+        </form>
+
+        <div class="analysis-preview card" id="adjustment-preview" hidden>
+          <span class="tag">Suggested adjustment</span>
+          <h2 id="adjustment-title">Adjustment analysis</h2>
+          <p id="adjustment-explanation" class="muted"></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Debit</th>
+                <th>Credit</th>
+              </tr>
+            </thead>
+            <tbody id="adjustment-lines"></tbody>
+          </table>
+          <button class="button" type="button" id="add-adjustment">Add to worksheet</button>
+        </div>
+      </div>
+
+      <div class="trial-balance card">
+        <div class="journal-heading">
+          <h2>Adjustment worksheet</h2>
+          <span class="tag">Live</span>
+        </div>
+        <p class="muted" id="adjustment-table-empty">No adjustments have been added yet.</p>
+        <table id="adjustment-table" hidden>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Unadjusted Debit</th>
+              <th>Unadjusted Credit</th>
+              <th>Adjustment Debit</th>
+              <th>Adjustment Credit</th>
+              <th>Adjusted Debit</th>
+              <th>Adjusted Credit</th>
+            </tr>
+          </thead>
+          <tbody id="adjustment-table-lines"></tbody>
+        </table>
+        <button class="button secondary" type="button" id="clear-adjustments" hidden>Clear adjustments</button>
+      </div>
+
+      <div class="workflow-navigation">
+        <a class="button" href="#trial-balance" aria-label="Return to unadjusted trial balance">
+          Return to unadjusted trial balance <span aria-hidden="true">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         TRIAL BALANCE — live totals grouped by account.
+         ======================================================= -->
+    <section id="trial-balance" data-view hidden>
+      <a class="back-link" href="#explore">&larr; Back to examples</a>
+
+      <div class="trial-balance card">
+        <div class="journal-heading">
+          <h2>Unadjusted trial balance</h2>
+          <span class="tag">Before adjustments</span>
+        </div>
+        <p class="muted" id="trial-balance-empty">Post journal entries to calculate the unadjusted trial balance.</p>
+        <table id="trial-balance-table" hidden>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Debit</th>
+              <th>Credit</th>
+            </tr>
+          </thead>
+          <tbody id="trial-balance-lines"></tbody>
+          <tfoot>
+            <tr>
+              <th>Totals</th>
+              <td id="trial-debit-total">$0.00</td>
+              <td id="trial-credit-total">$0.00</td>
+            </tr>
+          </tfoot>
+        </table>
+        <p class="muted account-group-note">Accounts are grouped by name; custom account names that cannot be identified appear under Other / Unclassified.</p>
+        <p class="balance-status" id="trial-balance-status" aria-live="polite"></p>
+      </div>
+
+      <div class="workflow-navigation">
+        <a class="button" href="#adjustment-worksheet" aria-label="Go to adjustment worksheet">
+          Analyze needed adjustments <span aria-hidden="true">&rarr;</span>
+        </a>
       </div>
     </section>
 
