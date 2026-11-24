@@ -298,7 +298,9 @@
 
   function isPpeAccount(account) {
     const projectAccount = findProjectAccount(account);
-    if (projectAccount) return projectAccount.type === "Property, Plant, and Equipment";
+    if (projectAccount && projectAccount.type === "Property, Plant, and Equipment") return true;
+    if (projectAccount && projectAccount.type === "Current Assets") return false;
+    if (projectAccount && projectAccount.type === "Non-current Assets") return true;
     return /\b(vehicles?|machinery|equipment|land|buildings?|furniture)\b|accumulated depreciation/i.test(account);
   }
 
@@ -312,9 +314,16 @@
   function accountGroup(account) {
     const projectAccount = findProjectAccount(account);
     if (projectAccount) {
-      return projectAccount.type === "Property, Plant, and Equipment"
-        ? "Assets"
-        : projectAccount.type;
+      if (projectAccount.type === "Property, Plant, and Equipment"
+        || projectAccount.type === "Current Assets"
+        || projectAccount.type === "Non-current Assets") {
+        return "Assets";
+      }
+      if (projectAccount.type === "Current Liabilities"
+        || projectAccount.type === "Non-current Liabilities") {
+        return "Liabilities";
+      }
+      return projectAccount.type;
     }
 
     const name = account.toLowerCase();
@@ -334,6 +343,30 @@
       return "Expenses";
     }
     return "Other / Unclassified";
+  }
+
+  function balanceSheetClassification(account) {
+    const projectAccount = findProjectAccount(account);
+    if (projectAccount) {
+      if (projectAccount.type === "Current Assets" || projectAccount.type === "Non-current Assets") {
+        return projectAccount.type;
+      }
+      if (projectAccount.type === "Property, Plant, and Equipment") return "Non-current Assets";
+      if (projectAccount.type === "Current Liabilities" || projectAccount.type === "Non-current Liabilities") {
+        return projectAccount.type;
+      }
+    }
+
+    if (accountGroup(account) === "Assets") {
+      return isPpeAccount(account) ? "Non-current Assets" : "Current Assets";
+    }
+    if (accountGroup(account) === "Liabilities") {
+      if (/\b(current portion|short[- ]term)\b/i.test(account)) return "Current Liabilities";
+      return /\b(long[- ]term|non[- ]current|mortgages?|loans?|notes payable)\b/i.test(account)
+        ? "Non-current Liabilities"
+        : "Current Liabilities";
+    }
+    return null;
   }
 
   function renderAccountOptions() {
@@ -1202,11 +1235,17 @@
       body.append(row);
     }
 
-    function appendAccounts(group, getAmount, matchesAccount, heading) {
+    function appendAccounts(group, getAmount, matchesAccount, heading, showEmpty) {
       const accounts = Object.keys(balances).filter(function (account) {
         return accountGroup(account) === group && (!matchesAccount || matchesAccount(account));
       }).sort(function (a, b) { return a.localeCompare(b); });
-      if (accounts.length === 0) return 0;
+      if (accounts.length === 0) {
+        if (showEmpty) {
+          addGroupHeading(heading || group, 2);
+          addAmountRow("No accounts", 0);
+        }
+        return 0;
+      }
       addGroupHeading(heading || group, 2);
       return accounts.reduce(function (total, account) {
         const amount = getAmount(balances[account]);
@@ -1237,20 +1276,28 @@
       const assetAmount = function (balance) {
         return balance.debit - balance.credit;
       };
-      const otherAssets = appendAccounts("Assets", assetAmount, function (account) {
-        return !isPpeAccount(account);
-      });
-      const propertyPlantAndEquipment = appendAccounts(
-        "Assets",
-        assetAmount,
-        isPpeAccount,
-        "Property, Plant, and Equipment"
-      );
-      const assets = otherAssets + propertyPlantAndEquipment;
+      const currentAssets = appendAccounts("Assets", assetAmount, function (account) {
+        return balanceSheetClassification(account) === "Current Assets";
+      }, "Current assets", true);
+      addAmountRow("Total current assets", currentAssets, "statement-total");
+      const nonCurrentAssets = appendAccounts("Assets", assetAmount, function (account) {
+        return balanceSheetClassification(account) === "Non-current Assets";
+      }, "Non-current assets", true);
+      addAmountRow("Total non-current assets", nonCurrentAssets, "statement-total");
+      const assets = currentAssets + nonCurrentAssets;
       addAmountRow("Total assets", assets, "statement-total");
-      const liabilities = appendAccounts("Liabilities", function (balance) {
+      const liabilityAmount = function (balance) {
         return balance.credit - balance.debit;
-      });
+      };
+      const currentLiabilities = appendAccounts("Liabilities", liabilityAmount, function (account) {
+        return balanceSheetClassification(account) === "Current Liabilities";
+      }, "Current liabilities", true);
+      addAmountRow("Total current liabilities", currentLiabilities, "statement-total");
+      const nonCurrentLiabilities = appendAccounts("Liabilities", liabilityAmount, function (account) {
+        return balanceSheetClassification(account) === "Non-current Liabilities";
+      }, "Non-current liabilities", true);
+      addAmountRow("Total non-current liabilities", nonCurrentLiabilities, "statement-total");
+      const liabilities = currentLiabilities + nonCurrentLiabilities;
       addAmountRow("Total liabilities", liabilities, "statement-total");
       const equity = appendAccounts("Equity", function (balance) {
         return balance.credit - balance.debit;
