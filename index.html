@@ -397,7 +397,14 @@
       <div class="journal-layout">
         <form class="journal-form card" id="analyzer-form">
           <label for="transaction-text">Describe the transaction</label>
-          <textarea id="transaction-text" rows="6" maxlength="500" placeholder="Example: The business paid $450 for office supplies with cash." required></textarea>
+          <textarea id="transaction-text" rows="6" maxlength="500" placeholder="Example: Sold inventory for $1,000 cash." required></textarea>
+          <div id="inventory-transaction-fields" hidden>
+            <label for="inventory-item">Inventory item</label>
+            <input id="inventory-item" type="text" maxlength="80" placeholder="Example: Widget">
+            <label for="inventory-quantity">Quantity</label>
+            <input id="inventory-quantity" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Example: 5">
+            <p class="muted">The dollar amount in the description is the total sale or purchase amount.</p>
+          </div>
 
           <div class="form-actions">
             <button class="button" type="submit">Analyze transaction</button>
@@ -716,6 +723,20 @@
         <label for="statement-end-date">Period ended</label>
         <input id="statement-end-date" type="date" required>
         <p class="muted">Income and cash flow statements include activity for the selected period. The balance sheet shows balances as of the period end.</p>
+      </div>
+      <div class="inventory-periodic card" id="inventory-periodic-controls" hidden>
+        <h2>Periodic FIFO inventory count</h2>
+        <p class="muted">Record a physical ending quantity for each item. Beginning inventory carries forward from the previous FIFO close (zero for the first tracked period); record stock already on hand as an opening inventory transaction.</p>
+        <div class="inventory-periodic-table-scroll">
+          <table class="statement-table">
+            <thead>
+              <tr><th>Item</th><th>Beginning quantity</th><th>Beginning value</th><th>Units purchased</th><th>Purchase cost</th><th>Units sold</th><th>Expected ending quantity</th><th>Physical ending quantity</th></tr>
+            </thead>
+            <tbody id="inventory-periodic-lines"></tbody>
+          </table>
+        </div>
+        <button class="button" type="button" id="post-inventory-fifo">Calculate and post period-end COGS</button>
+        <p class="form-status" id="inventory-periodic-status" aria-live="polite"></p>
       </div>
       <div class="financial-statement card" id="financial-statement-output" aria-live="polite"></div>
       <div class="workflow-navigation">

@@ -229,6 +229,10 @@
   const statementPeriod = document.getElementById("statement-period");
   const statementEndDate = document.getElementById("statement-end-date");
   const financialStatementOutput = document.getElementById("financial-statement-output");
+  const inventoryPeriodicControls = document.getElementById("inventory-periodic-controls");
+  const inventoryPeriodicLines = document.getElementById("inventory-periodic-lines");
+  const postInventoryFifo = document.getElementById("post-inventory-fifo");
+  const inventoryPeriodicStatus = document.getElementById("inventory-periodic-status");
   const projectNameForm = document.getElementById("project-name-form");
   const projectNameInput = document.getElementById("project-name");
   const projectStatus = document.getElementById("project-status");
@@ -255,6 +259,31 @@
   }
   let postedTransactions = storage.get("salesJournalTransactions", []);
   let adjustments = storage.get("adjustments", []);
+  let inventoryFifoClosures = storage.get("inventoryFifoClosures", {});
+  let inventoryPeriodCounts = storage.get("inventoryPeriodCounts", {});
+
+  function invalidateInventoryClosuresFromDate(date) {
+    let invalidated = false;
+    Object.keys(inventoryFifoClosures).forEach(function (key) {
+      const closure = inventoryFifoClosures[key];
+      if (closure.periodEnd < date) return;
+      delete inventoryFifoClosures[key];
+      const adjustmentId = "periodic-fifo-" + key;
+      adjustments = adjustments.filter(function (adjustment) {
+        return adjustment.id !== adjustmentId;
+      });
+      invalidated = true;
+    });
+    if (!invalidated) return;
+
+    storage.set("adjustments", adjustments);
+    storage.set("inventoryFifoClosures", inventoryFifoClosures);
+    renderAdjustmentWorksheet();
+    renderTrialBalance();
+    renderAdjustedTrialBalance();
+    renderFinancialStatement();
+    renderClosingBooks();
+  }
 
   function renameCombinedCashAccount(entries) {
     let changed = false;
@@ -278,6 +307,9 @@
 
   const analyzerForm = document.getElementById("analyzer-form");
   const transactionText = document.getElementById("transaction-text");
+  const inventoryTransactionFields = document.getElementById("inventory-transaction-fields");
+  const inventoryItemInput = document.getElementById("inventory-item");
+  const inventoryQuantityInput = document.getElementById("inventory-quantity");
   const analyzerStatus = document.getElementById("analyzer-status");
   const analysisPreview = document.getElementById("analysis-preview");
   const analysisTitle = document.getElementById("analysis-title");
@@ -448,6 +480,19 @@
     return Number((amountMatch[1] || amountMatch[2]).replace(/,/g, ""));
   }
 
+  function getInventoryTransactionType(text) {
+    const lower = text.toLowerCase();
+    if (!/\b(inventory|goods for sale|goods to sell|items for resale|products?)\b/.test(lower)) {
+      return null;
+    }
+    if (/\b(opening inventory|beginning inventory)\b/.test(lower)) return "opening";
+    if (/\b(sell|sells|selling|sold|sale|sales)\b/.test(lower)) return "sale";
+    if (/\b(buy|buys|bought|purchase|purchases|purchased|acquire|acquires|acquired)\b/.test(lower)) {
+      return "purchase";
+    }
+    return null;
+  }
+
   function analyzeAdjustmentText(text) {
     const lower = text.toLowerCase();
     const amount = extractAmount(text);
@@ -511,12 +556,41 @@
 
   function analyzeTransactionText(text) {
     const lower = text.toLowerCase();
+    const inventoryType = getInventoryTransactionType(text);
     const amount = extractAmount(text);
 
     if (!amount || amount <= 0) {
       return {
         error: "Include a positive dollar amount, such as $450 or 450 dollars."
       };
+    }
+
+    if (inventoryType) {
+      const item = inventoryItemInput.value.trim();
+      const quantity = Number(inventoryQuantityInput.value);
+      if (!item || !Number.isFinite(quantity) || quantity <= 0) {
+        return { error: "Enter the inventory item and quantity to track its FIFO cost." };
+      }
+
+      if (inventoryType === "sale") {
+        const saleDebit = /credit|invoice|on account|billed/.test(lower)
+          ? "Accounts Receivable"
+          : "Cash";
+        return {
+          amount: amount,
+          lines: [
+            [saleDebit, amount, 0],
+            ["Sales Revenue", 0, amount]
+          ],
+          inventoryEvent: {
+            type: "sale",
+            item: item,
+            quantity: quantity
+          },
+          description: text.trim().slice(0, 80),
+          explanation: "The sale records revenue now. Periodic FIFO calculates and records Cost of Goods Sold when you close the period."
+        };
+      }
     }
 
     let debit;
@@ -558,10 +632,16 @@
     } else if (/paid|payment|buy|bought|purchase|expense|rent|utilities|supplies|inventory|bill|invoice|advertis|market|payroll|salary|wage|insurance|cogs|cost of goods sold/.test(lower)) {
       if (/inventory|goods for sale|goods to sell|items for resale/.test(lower)) {
         debit = "Inventory";
-        credit = paidOnCredit ? "Accounts Payable" : "Cash";
-        explanation = paidOnCredit
-          ? "Inventory bought on credit increases inventory and accounts payable."
-          : "Buying inventory increases inventory and reduces cash.";
+        credit = inventoryType === "opening"
+          ? "Opening Balance Equity"
+          : paidOnCredit
+            ? "Accounts Payable"
+            : "Cash";
+        explanation = inventoryType === "opening"
+          ? "Opening inventory is recorded as an asset against opening balance equity."
+          : paidOnCredit
+            ? "Inventory bought on credit increases inventory and accounts payable."
+            : "Buying inventory increases inventory and reduces cash.";
       } else if (/rent|utilit/.test(lower)) {
         debit = "Rent & Utilities";
         credit = paidOnCredit ? "Accounts Payable" : "Cash";
@@ -609,13 +689,22 @@
       return { error: "Could not identify an account pair. Add the transaction manually using the chart of accounts." };
     }
 
-    return {
+    const result = {
       amount: amount,
       debit: debit,
       credit: credit,
       description: text.trim().slice(0, 80),
       explanation: explanation
     };
+    if (inventoryType === "purchase" || inventoryType === "opening") {
+      result.inventoryEvent = {
+        type: inventoryType,
+        item: inventoryItemInput.value.trim(),
+        quantity: Number(inventoryQuantityInput.value),
+        totalCost: amount
+      };
+    }
+    return result;
   }
 
   function renderAnalyzedTransaction() {
@@ -635,10 +724,11 @@
     analysisExplanation.textContent = result.explanation;
     analysisLines.replaceChildren();
 
-    [
+    const lines = result.lines || [
       [result.debit, result.amount, 0],
       [result.credit, 0, result.amount]
-    ].forEach(function (line) {
+    ];
+    lines.forEach(function (line) {
       const row = document.createElement("tr");
       const account = document.createElement("td");
       const debit = document.createElement("td");
@@ -649,6 +739,33 @@
       row.append(account, debit, credit);
       analysisLines.append(row);
     });
+
+    if (result.inventoryEvent && result.inventoryEvent.type === "sale") {
+      const heading = document.createElement("tr");
+      heading.className = "account-group-heading";
+      const headingCell = document.createElement("th");
+      headingCell.colSpan = 3;
+      headingCell.textContent = "Period-end FIFO adjustment (pending)";
+      heading.append(headingCell);
+      analysisLines.append(heading);
+
+      [
+        ["Cost of Goods Sold (COGS)", "Calculated at period-end", "\u2014"],
+        ["Inventory", "\u2014", "Calculated at period-end"]
+      ].forEach(function (line) {
+        const row = document.createElement("tr");
+        line.forEach(function (value) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.append(cell);
+        });
+        analysisLines.append(row);
+      });
+    }
+  }
+
+  function updateInventoryTransactionFields() {
+    inventoryTransactionFields.hidden = getInventoryTransactionType(transactionText.value) === null;
   }
 
   function addJournalEntryLine() {
@@ -813,6 +930,7 @@
           return item.id !== transaction.id;
         });
         storage.set("salesJournalTransactions", postedTransactions);
+        if (transaction.inventoryEvent) invalidateInventoryClosuresFromDate(transaction.date);
         renderPostedTransactions();
       });
       header.append(heading, deleteButton);
@@ -1121,6 +1239,315 @@
     return startYear + "-" + String(startMonth).padStart(2, "0") + "-01";
   }
 
+  function inventoryPeriodKey(periodType, periodStart, periodEnd) {
+    return periodType + "|" + periodStart + "|" + periodEnd;
+  }
+
+  function getPreviousInventoryClosure(periodStart, periodType) {
+    return Object.keys(inventoryFifoClosures).map(function (key) {
+      return inventoryFifoClosures[key];
+    }).filter(function (closure) {
+      return closure.periodType === periodType && closure.periodEnd < periodStart;
+    }).sort(function (a, b) {
+      return b.periodEnd.localeCompare(a.periodEnd);
+    })[0] || null;
+  }
+
+  function getInventoryCloseContext(periodStart, periodEnd, periodType) {
+    const key = inventoryPeriodKey(periodType, periodStart, periodEnd);
+    const previousClosure = getPreviousInventoryClosure(periodStart, periodType);
+    const unclosedHistory = postedTransactions.some(function (transaction) {
+      if (!transaction.inventoryEvent || transaction.date >= periodStart) return false;
+      return !previousClosure || transaction.date > previousClosure.periodEnd;
+    });
+    const periodEvents = postedTransactions.filter(function (transaction) {
+      return transaction.inventoryEvent && transaction.date >= periodStart && transaction.date <= periodEnd;
+    });
+    const items = {};
+
+    periodEvents.forEach(function (transaction) {
+      const event = transaction.inventoryEvent;
+      const itemKey = event.item.trim().toLowerCase();
+      if (!items[itemKey]) items[itemKey] = { key: itemKey, name: event.item.trim(), events: [] };
+      items[itemKey].events.push({
+        type: event.type,
+        quantity: Number(event.quantity),
+        totalCost: Number(event.totalCost) || 0,
+        date: transaction.date,
+        id: transaction.id
+      });
+    });
+
+    if (previousClosure) {
+      Object.keys(previousClosure.items).forEach(function (itemKey) {
+        const previousItem = previousClosure.items[itemKey];
+        if (!items[itemKey] && previousItem.endingLayers.some(function (layer) {
+          return Number(layer.quantity) > 0;
+        })) {
+          items[itemKey] = { key: itemKey, name: previousItem.name, events: [] };
+        }
+      });
+    }
+
+    const inventoryItems = Object.keys(items).map(function (itemKey) {
+      const item = items[itemKey];
+      const previousItem = previousClosure && previousClosure.items[itemKey];
+      const openingLayers = previousItem ? previousItem.endingLayers.map(function (layer) {
+        return { quantity: Number(layer.quantity), unitCost: Number(layer.unitCost), date: layer.date || "" };
+      }) : [];
+      const purchaseEvents = item.events.filter(function (event) {
+        return event.type === "purchase" || event.type === "opening";
+      });
+      const purchaseQuantity = purchaseEvents.reduce(function (total, event) {
+        return total + event.quantity;
+      }, 0);
+      const purchaseValue = purchaseEvents.reduce(function (total, event) {
+        return total + event.totalCost;
+      }, 0);
+      const salesQuantity = item.events.filter(function (event) {
+        return event.type === "sale";
+      }).reduce(function (total, event) {
+        return total + event.quantity;
+      }, 0);
+      const beginningQuantity = openingLayers.reduce(function (total, layer) {
+        return total + layer.quantity;
+      }, 0);
+      const beginningValue = openingLayers.reduce(function (total, layer) {
+        return total + layer.quantity * layer.unitCost;
+      }, 0);
+      return {
+        key: item.key,
+        name: item.name,
+        events: item.events,
+        openingLayers: openingLayers,
+        beginningQuantity: beginningQuantity,
+        beginningValue: beginningValue,
+        purchaseQuantity: purchaseQuantity,
+        purchaseValue: purchaseValue,
+        salesQuantity: salesQuantity,
+        expectedEndingQuantity: beginningQuantity + purchaseQuantity - salesQuantity
+      };
+    });
+
+    return {
+      key: key,
+      periodType: periodType,
+      periodStart: periodStart,
+      periodEnd: periodEnd,
+      previousClosure: previousClosure,
+      inventoryItems: inventoryItems,
+      historyError: unclosedHistory
+        ? "Close the earlier period containing inventory activity before closing this period."
+        : ""
+    };
+  }
+
+  function calculatePeriodicFifoItem(item, endingQuantity) {
+    let unitsOnHand = item.openingLayers.reduce(function (total, layer) {
+      return total + layer.quantity;
+    }, 0);
+    const orderedEvents = item.events.slice().sort(function (a, b) {
+      return a.date.localeCompare(b.date) || Number(a.id) - Number(b.id);
+    });
+    for (const event of orderedEvents) {
+      if (event.type === "sale") {
+        unitsOnHand -= event.quantity;
+        if (unitsOnHand < -0.000001) {
+          return { error: "Recorded sales exceed available units for " + item.name + " on " + event.date + ". Review the transaction order and quantities." };
+        }
+      } else {
+        unitsOnHand += event.quantity;
+      }
+    }
+
+    const availableLayers = item.openingLayers.slice();
+    item.events.filter(function (event) {
+      return event.type === "purchase" || event.type === "opening";
+    }).sort(function (a, b) {
+      return a.date.localeCompare(b.date) || Number(a.id) - Number(b.id);
+    }).forEach(function (event) {
+      availableLayers.push({
+        quantity: event.quantity,
+        unitCost: event.totalCost / event.quantity,
+        date: event.date
+      });
+    });
+
+    const availableQuantity = availableLayers.reduce(function (total, layer) {
+      return total + layer.quantity;
+    }, 0);
+    if (item.salesQuantity > availableQuantity + 0.000001) {
+      return { error: "Recorded sales exceed available units for " + item.name + ". Review the purchases and quantities." };
+    }
+    const expectedEndingQuantity = availableQuantity - item.salesQuantity;
+    if (endingQuantity > expectedEndingQuantity + 0.000001) {
+      return { error: "The physical ending quantity exceeds the amount expected after recorded sales for " + item.name + ". Record missing purchases or correct the sale quantities." };
+    }
+
+    let unitsToRetain = endingQuantity;
+    const endingLayers = [];
+    for (let index = availableLayers.length - 1; index >= 0 && unitsToRetain > 0.000001; index -= 1) {
+      const layer = availableLayers[index];
+      const retainedQuantity = Math.min(layer.quantity, unitsToRetain);
+      if (retainedQuantity > 0) {
+        endingLayers.unshift({
+          quantity: retainedQuantity,
+          unitCost: layer.unitCost,
+          date: layer.date
+        });
+        unitsToRetain -= retainedQuantity;
+      }
+    }
+
+    const availableValue = availableLayers.reduce(function (total, layer) {
+      return total + layer.quantity * layer.unitCost;
+    }, 0);
+    const endingValue = endingLayers.reduce(function (total, layer) {
+      return total + layer.quantity * layer.unitCost;
+    }, 0);
+    return {
+      endingLayers: endingLayers,
+      endingValue: Math.round(endingValue * 100) / 100,
+      cogs: Math.round((availableValue - endingValue) * 100) / 100
+    };
+  }
+
+  function renderInventoryFifoControls(periodStart, periodEnd, periodType) {
+    inventoryPeriodicLines.replaceChildren();
+    inventoryPeriodicStatus.textContent = "";
+    if (!periodStart || !periodEnd) {
+      inventoryPeriodicControls.hidden = true;
+      return;
+    }
+
+    const context = getInventoryCloseContext(periodStart, periodEnd, periodType);
+    if (context.inventoryItems.length === 0) {
+      inventoryPeriodicControls.hidden = true;
+      return;
+    }
+    inventoryPeriodicControls.hidden = false;
+    postInventoryFifo.disabled = Boolean(context.historyError);
+    inventoryPeriodicStatus.textContent = context.historyError;
+
+    const periodCounts = inventoryPeriodCounts[context.key] || {};
+    context.inventoryItems.forEach(function (item) {
+      const row = document.createElement("tr");
+      const nameCell = document.createElement("td");
+      nameCell.textContent = item.name;
+      row.append(nameCell);
+
+      [
+        item.beginningQuantity.toLocaleString("en-US", { maximumFractionDigits: 2 }),
+        money(item.beginningValue),
+        item.purchaseQuantity.toLocaleString("en-US", { maximumFractionDigits: 2 }),
+        money(item.purchaseValue),
+        item.salesQuantity.toLocaleString("en-US", { maximumFractionDigits: 2 }),
+        item.expectedEndingQuantity.toLocaleString("en-US", { maximumFractionDigits: 2 })
+      ].forEach(function (amount) {
+        const cell = document.createElement("td");
+        cell.textContent = amount;
+        row.append(cell);
+      });
+
+      const endingCell = document.createElement("td");
+      const endingQuantityInput = document.createElement("input");
+      endingQuantityInput.type = "number";
+      endingQuantityInput.min = "0";
+      endingQuantityInput.step = "0.01";
+      endingQuantityInput.inputMode = "decimal";
+      endingQuantityInput.value = periodCounts[item.key] || "";
+      endingQuantityInput.setAttribute("aria-label", "Physical ending quantity for " + item.name);
+      endingQuantityInput.dataset.itemKey = item.key;
+      endingQuantityInput.addEventListener("input", function () {
+        if (!inventoryPeriodCounts[context.key]) inventoryPeriodCounts[context.key] = {};
+        inventoryPeriodCounts[context.key][item.key] = endingQuantityInput.value;
+        storage.set("inventoryPeriodCounts", inventoryPeriodCounts);
+      });
+      endingCell.append(endingQuantityInput);
+      row.append(endingCell);
+      inventoryPeriodicLines.append(row);
+    });
+  }
+
+  function postPeriodicFifoAdjustment() {
+    const periodEnd = statementEndDate.value;
+    if (!periodEnd) {
+      inventoryPeriodicStatus.textContent = "Choose a period end date before calculating FIFO.";
+      return;
+    }
+    const periodType = statementPeriod.value;
+    const periodStart = getStatementPeriodStart(periodEnd, periodType);
+    const context = getInventoryCloseContext(periodStart, periodEnd, periodType);
+    if (context.historyError) {
+      inventoryPeriodicStatus.textContent = context.historyError;
+      return;
+    }
+
+    const endingCounts = {};
+    inventoryPeriodicLines.querySelectorAll("input[data-item-key]").forEach(function (input) {
+      endingCounts[input.dataset.itemKey] = input.value;
+    });
+
+    const closingItems = {};
+    const adjustmentLines = [];
+    let totalCogs = 0;
+    for (const item of context.inventoryItems) {
+      const endingValue = endingCounts[item.key];
+      const endingQuantity = Number(endingValue);
+      if (endingValue === "" || !Number.isFinite(endingQuantity) || endingQuantity < 0) {
+        inventoryPeriodicStatus.textContent = "Enter a physical ending quantity for " + item.name + ".";
+        return;
+      }
+
+      const fifoResult = calculatePeriodicFifoItem(item, endingQuantity);
+      if (fifoResult.error) {
+        inventoryPeriodicStatus.textContent = fifoResult.error;
+        return;
+      }
+      if (fifoResult.cogs > 0) {
+        adjustmentLines.push(["Cost of Goods Sold (COGS)", fifoResult.cogs, 0]);
+        adjustmentLines.push(["Inventory", 0, fifoResult.cogs]);
+        totalCogs += fifoResult.cogs;
+      }
+
+      closingItems[item.key] = {
+        name: item.name,
+        endingQuantity: endingQuantity,
+        endingValue: fifoResult.endingValue,
+        endingLayers: fifoResult.endingLayers
+      };
+    }
+
+    const adjustmentId = "periodic-fifo-" + context.key;
+    adjustments = adjustments.filter(function (adjustment) {
+      return adjustment.id !== adjustmentId;
+    });
+    if (adjustmentLines.length > 0) {
+      adjustments.push({
+        id: adjustmentId,
+        description: "Periodic FIFO COGS adjustment for " + periodType + " ended " + periodEnd,
+        date: periodEnd,
+        lines: adjustmentLines
+      });
+    }
+    inventoryFifoClosures[context.key] = {
+      periodType: periodType,
+      periodStart: periodStart,
+      periodEnd: periodEnd,
+      items: closingItems
+    };
+    storage.set("adjustments", adjustments);
+    storage.set("inventoryFifoClosures", inventoryFifoClosures);
+    renderAdjustmentWorksheet();
+    renderTrialBalance();
+    renderAdjustedTrialBalance();
+    renderFinancialStatement();
+    renderClosingBooks();
+    inventoryPeriodicStatus.textContent = adjustmentLines.length > 0
+      ? "Periodic FIFO COGS adjustment of " + money(totalCogs) + " calculated and posted."
+      : "FIFO count saved; no Cost of Goods Sold adjustment was needed.";
+  }
+
   function formatStatementDate(date) {
     return new Date(date + "T00:00:00").toLocaleDateString("en-US", {
       year: "numeric",
@@ -1142,6 +1569,7 @@
     const periodNote = document.createElement("p");
     periodNote.className = "muted";
     if (!statementEndDate.value) {
+      renderInventoryFifoControls(null, null, null);
       periodNote.textContent = "Choose a period end date to prepare this statement.";
       financialStatementOutput.append(title, periodNote);
       return;
@@ -1149,6 +1577,7 @@
 
     const periodEnd = statementEndDate.value;
     const periodStart = getStatementPeriodStart(periodEnd, statementPeriod.value);
+    renderInventoryFifoControls(periodStart, periodEnd, statementPeriod.value);
     const isBalanceSheet = statementType.value === "balance";
     periodNote.textContent = isBalanceSheet
       ? "As of " + formatStatementDate(periodEnd) + "."
@@ -1598,7 +2027,9 @@
 
   clearAdjustments.addEventListener("click", function () {
     adjustments = [];
+    inventoryFifoClosures = {};
     storage.set("adjustments", adjustments);
+    storage.set("inventoryFifoClosures", inventoryFifoClosures);
     renderAdjustmentWorksheet();
     renderTrialBalance();
     renderAdjustedTrialBalance();
@@ -1663,6 +2094,7 @@
   statementType.addEventListener("change", renderFinancialStatement);
   statementPeriod.addEventListener("change", renderFinancialStatement);
   statementEndDate.addEventListener("change", renderFinancialStatement);
+  postInventoryFifo.addEventListener("click", postPeriodicFifoAdjustment);
   analyzerForm.addEventListener("submit", function (event) {
     event.preventDefault();
     if (!analyzerForm.checkValidity()) {
@@ -1676,8 +2108,10 @@
       analyzedTransaction = null;
       analysisPreview.hidden = true;
       analyzerStatus.textContent = "";
+      updateInventoryTransactionFields();
     });
   });
+  transactionText.addEventListener("input", updateInventoryTransactionFields);
   useAnalyzedEntry.addEventListener("click", function () {
     if (!analyzedTransaction) return;
 
@@ -1685,7 +2119,8 @@
       id: Date.now(),
       description: analyzedTransaction.description,
       date: todayForInput(),
-      lines: [
+      inventoryEvent: analyzedTransaction.inventoryEvent,
+      lines: analyzedTransaction.lines || [
         [analyzedTransaction.debit, analyzedTransaction.amount, 0],
         [analyzedTransaction.credit, 0, analyzedTransaction.amount]
       ]
@@ -1693,6 +2128,7 @@
 
     postedTransactions.push(transaction);
     storage.set("salesJournalTransactions", postedTransactions);
+    if (transaction.inventoryEvent) invalidateInventoryClosuresFromDate(transaction.date);
     renderPostedTransactions();
     analyzerStatus.textContent = "Journal entry posted to the general ledger.";
     window.location.hash = "#general-ledger";
@@ -1737,19 +2173,34 @@
   });
   clearJournal.addEventListener("click", function () {
     postedTransactions = [];
+    inventoryFifoClosures = {};
+    inventoryPeriodCounts = {};
+    adjustments = adjustments.filter(function (adjustment) {
+      return String(adjustment.id).indexOf("periodic-fifo-") !== 0;
+    });
     storage.set("salesJournalTransactions", postedTransactions);
+    storage.set("inventoryFifoClosures", inventoryFifoClosures);
+    storage.set("inventoryPeriodCounts", inventoryPeriodCounts);
+    storage.set("adjustments", adjustments);
     renderPostedTransactions();
+    renderAdjustmentWorksheet();
+    renderTrialBalance();
+    renderAdjustedTrialBalance();
+    renderFinancialStatement();
+    renderClosingBooks();
   });
   addJournalLine.addEventListener("click", addJournalEntryLine);
   addJournalEntryLine();
   addJournalEntryLine();
   salesDate.value = "";
   statementEndDate.value = todayForInput();
+  updateInventoryTransactionFields();
   renderAccountOptions();
   renderProjectAccounts();
   renderPostedTransactions();
   renderAdjustmentWorksheet();
   updateSalesEntry();
+  renderFinancialStatement();
 
   // ----------------------------------------------------------
   // 6. Start up.
