@@ -15,43 +15,18 @@
        ========================================================= -->
   <header class="site-header">
          <span class="brand" id="brand-name">LedgerLift</span>
-    <nav aria-label="Main">
-      <a href="#home">Home</a>
-      <a href="#explore">Example workflow</a>
-      <a href="#new-project">Start a project</a>
-      <a href="#network">Network value</a>
-      <a href="#about">About</a>
-    </nav>
+    <details class="site-menu" id="site-menu">
+      <summary>Menu</summary>
+      <nav aria-label="Page menu">
+        <a href="#home">Home</a>
+        <a href="#explore">Example workflow</a>
+        <a href="#new-project">Start a project</a>
+        <a href="#about">About</a>
+      </nav>
+    </details>
   </header>
 
   <main>
-    <nav class="workflow-progress" id="workflow-progress" aria-label="Accounting workflow steps" hidden>
-      <a href="#transaction-analyzer" data-workflow-step="transaction-analyzer">
-        <span class="step-number">1</span><span>Analyze</span>
-      </a>
-      <a href="#daily-sales" data-workflow-step="daily-sales">
-        <span class="step-number">2</span><span>Journal</span>
-      </a>
-      <a href="#general-ledger" data-workflow-step="general-ledger">
-        <span class="step-number">3</span><span>Ledger</span>
-      </a>
-      <a href="#trial-balance" data-workflow-step="trial-balance">
-        <span class="step-number">4</span><span>Unadjusted TB</span>
-      </a>
-      <a href="#adjustment-worksheet" data-workflow-step="adjustment-worksheet">
-        <span class="step-number">5</span><span>Adjustments</span>
-      </a>
-      <a href="#adjusted-trial-balance" data-workflow-step="adjusted-trial-balance">
-        <span class="step-number">6</span><span>Adjusted TB</span>
-      </a>
-      <a href="#financial-statements" data-workflow-step="financial-statements">
-        <span class="step-number">7</span><span>Statements</span>
-      </a>
-      <a href="#closing-books" data-workflow-step="closing-books">
-        <span class="step-number">8</span><span>Close books</span>
-      </a>
-    </nav>
-
     <!-- =======================================================
          VIEW 1: HOME — what you do, for whom, and why it matters.
          ======================================================= -->
@@ -345,12 +320,25 @@
     <section id="new-project" data-view hidden>
       <a class="back-link" href="#home">&larr; Back to home</a>
       <h1>Start a new project</h1>
-      <p class="muted">Name your business project, then build a chart of accounts to use in journal entries and reports. This prototype saves project details in this browser only.</p>
+      <p class="muted">Activate the monthly plan to save a business project, then build a chart of accounts to use in journal entries and reports. This prototype saves project details in this browser only.</p>
+
+      <article class="card subscription-card">
+        <span class="tag">Monthly plan · Demo only</span>
+        <h2>LedgerLift Plus</h2>
+        <p class="subscription-price"><strong>$100</strong> / month</p>
+        <p>Saving a new project requires an active subscription.</p>
+        <p class="muted">This prototype only simulates subscription status. It does not collect payment details or make real charges.</p>
+        <div class="form-actions">
+          <button class="button" type="button" id="start-demo-subscription">Start demo subscription</button>
+          <button class="button secondary" type="button" id="cancel-demo-subscription" hidden>Cancel demo subscription</button>
+        </div>
+        <p class="form-status" id="demo-subscription-status" aria-live="polite"></p>
+      </article>
 
       <form class="project-setup card" id="project-name-form">
         <label for="project-name">Project or business name</label>
         <input id="project-name" type="text" maxlength="80" placeholder="Example: North Shore Bakery" required>
-        <button class="button" type="submit">Save project</button>
+        <button class="button" id="save-project-button" type="submit">Save project</button>
         <p class="form-status" id="project-status" aria-live="polite"></p>
       </form>
 
@@ -397,14 +385,7 @@
       <div class="journal-layout">
         <form class="journal-form card" id="analyzer-form">
           <label for="transaction-text">Describe the transaction</label>
-          <textarea id="transaction-text" rows="6" maxlength="500" placeholder="Example: Sold inventory for $1,000 cash." required></textarea>
-          <div id="inventory-transaction-fields" hidden>
-            <label for="inventory-item">Inventory item</label>
-            <input id="inventory-item" type="text" maxlength="80" placeholder="Example: Widget">
-            <label for="inventory-quantity">Quantity</label>
-            <input id="inventory-quantity" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Example: 5">
-            <p class="muted">The dollar amount in the description is the total sale or purchase amount.</p>
-          </div>
+          <textarea id="transaction-text" rows="6" maxlength="500" placeholder="Example: Bought 5 widgets for $100 as inventory." required></textarea>
 
           <div class="form-actions">
             <button class="button" type="submit">Analyze transaction</button>
@@ -477,6 +458,7 @@
             <option value="Petty Cash">
             <option value="Accounts Receivable">
             <option value="Inventory">
+            <option value="Raw Materials">
             <option value="Prepaid Expenses">
             <option value="Equipment">
             <option value="Machinery and Equipment">
@@ -739,6 +721,15 @@
         <p class="form-status" id="inventory-periodic-status" aria-live="polite"></p>
       </div>
       <div class="financial-statement card" id="financial-statement-output" aria-live="polite"></div>
+      <div class="statement-post-action" id="statement-post-action" hidden>
+        <button class="button" type="button" id="post-financial-statement">Post this statement</button>
+        <p class="form-status" id="statement-post-status" aria-live="polite"></p>
+      </div>
+      <section class="posted-statements" aria-labelledby="posted-statements-heading">
+        <h2 id="posted-statements-heading">Posted statements</h2>
+        <p class="muted" id="posted-statements-empty">No statements have been posted yet.</p>
+        <div id="posted-statements-list"></div>
+      </section>
       <div class="workflow-navigation">
         <a class="button" href="#closing-books">Close the books <span aria-hidden="true">&rarr;</span></a>
       </div>
@@ -817,36 +808,12 @@
     </section>
 
     <!-- =======================================================
-         VIEW 3: NETWORK VALUE — illustrative network effects.
-         ======================================================= -->
-    <section id="network" data-view hidden>
-      <h1>More businesses, smarter bookkeeping</h1>
-      <p class="muted">With more participating businesses, LedgerLift could learn from a wider range of bookkeeping patterns and improve its suggested categorization. This comparison is illustrative only; all figures are fictional and not measured product results.</p>
-      <div class="steps">
-        <article class="card">
-          <span class="tag">Illustrative scenario</span>
-          <h2>10 small businesses</h2>
-          <p><strong>About 12,000</strong> sample transactions to learn from</p>
-          <p><strong>About 78%</strong> categorized correctly on the first suggestion</p>
-          <p><strong>About 3 hours</strong> of manual work saved per business each month</p>
-        </article>
-        <article class="card">
-          <span class="tag">Illustrative scenario</span>
-          <h2>10,000 small businesses</h2>
-          <p><strong>About 12 million</strong> sample transactions to learn from</p>
-          <p><strong>About 93%</strong> categorized correctly on the first suggestion</p>
-          <p><strong>About 7 hours</strong> of manual work saved per business each month</p>
-        </article>
-      </div>
-      <p class="muted">The larger network could expose the system to more business types and transaction patterns, helping it make more useful suggestions. Businesses would still need to review accounting entries and reports.</p>
-    </section>
-
-    <!-- =======================================================
-         VIEW 4: ABOUT — your team and your story.
+         VIEW 3: ABOUT — your team and your story.
          ======================================================= -->
     <section id="about" data-view hidden>
       <h1>About LedgerLift</h1>
-      <p>Small business owners often spend hours doing repetitive bookkeeping and preparing reports. LedgerLift is a student startup concept exploring how an accounting AI agent could make that work simpler.</p>
+      <p>LedgerLift is a student startup out of StFX. Our team is exploring ways to make everyday bookkeeping easier for small businesses. The concept uses AI to help organize transactions and prepare clear financial reports. We hope LedgerLift can give business owners more time and confidence to focus on running their businesses.</p>
+      <p>LedgerLift could help business owners spend less time sorting transactions and more time running their businesses. Organized entries, balances, and financial statements can make it easier to review cash flow and understand where money is coming from and going. Clearer records may help owners spot gaps sooner and prepare more useful conversations with an accountant. These are potential benefits, not guarantees; this browser-based prototype stores data locally and does not provide live AI, accounting, or payment services.</p>
       <p>This prototype uses fictional examples and does not provide real accounting services or financial advice.</p>
     </section>
 

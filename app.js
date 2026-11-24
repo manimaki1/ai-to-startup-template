@@ -47,17 +47,7 @@
   // ----------------------------------------------------------
   // 3. Views: show one section at a time, based on the #link in the address bar.
   // ----------------------------------------------------------
-  const workflowStepIds = [
-    "transaction-analyzer",
-    "daily-sales",
-    "general-ledger",
-    "trial-balance",
-    "adjustment-worksheet",
-    "adjusted-trial-balance",
-    "financial-statements",
-    "closing-books"
-  ];
-  const workflowProgress = document.getElementById("workflow-progress");
+  const siteMenu = document.getElementById("site-menu");
 
   function showView() {
     const requested = (window.location.hash || "#home").slice(1);
@@ -71,27 +61,14 @@
       view.hidden = view.id !== current;
     });
 
-    document.querySelectorAll(".site-header nav a").forEach(function (link) {
-      const navView = current === "daily-sales" || current === "trial-balance" || current === "adjusted-trial-balance" || current === "financial-statements" || current === "transaction-analyzer" || current === "general-ledger" || current === "adjustment-worksheet"
-        ? "explore"
-        : current;
-      if (link.getAttribute("href") === "#" + navView) {
+    document.querySelectorAll(".site-menu nav a").forEach(function (link) {
+      if (link.getAttribute("href") === "#" + current) {
         link.setAttribute("aria-current", "page");
       } else {
         link.removeAttribute("aria-current");
       }
     });
-
-    const activeStep = workflowStepIds.indexOf(current);
-    workflowProgress.hidden = activeStep === -1;
-    workflowProgress.querySelectorAll("[data-workflow-step]").forEach(function (link, index) {
-      link.classList.toggle("is-complete", index < activeStep);
-      if (index === activeStep) {
-        link.setAttribute("aria-current", "step");
-      } else {
-        link.removeAttribute("aria-current");
-      }
-    });
+    siteMenu.open = false;
 
     window.scrollTo(0, 0);
   }
@@ -229,12 +206,18 @@
   const statementPeriod = document.getElementById("statement-period");
   const statementEndDate = document.getElementById("statement-end-date");
   const financialStatementOutput = document.getElementById("financial-statement-output");
+  const statementPostAction = document.getElementById("statement-post-action");
+  const postFinancialStatement = document.getElementById("post-financial-statement");
+  const statementPostStatus = document.getElementById("statement-post-status");
+  const postedStatementsEmpty = document.getElementById("posted-statements-empty");
+  const postedStatementsList = document.getElementById("posted-statements-list");
   const inventoryPeriodicControls = document.getElementById("inventory-periodic-controls");
   const inventoryPeriodicLines = document.getElementById("inventory-periodic-lines");
   const postInventoryFifo = document.getElementById("post-inventory-fifo");
   const inventoryPeriodicStatus = document.getElementById("inventory-periodic-status");
   const projectNameForm = document.getElementById("project-name-form");
   const projectNameInput = document.getElementById("project-name");
+  const saveProjectButton = document.getElementById("save-project-button");
   const projectStatus = document.getElementById("project-status");
   const projectAccountForm = document.getElementById("project-account-form");
   const projectAccountNameInput = document.getElementById("project-account-name");
@@ -249,6 +232,9 @@
   const permanentAccountsTable = document.getElementById("permanent-accounts-table");
   const permanentAccountsEmpty = document.getElementById("permanent-accounts-empty");
   const permanentAccountLines = document.getElementById("permanent-account-lines");
+  const startDemoSubscription = document.getElementById("start-demo-subscription");
+  const cancelDemoSubscription = document.getElementById("cancel-demo-subscription");
+  const demoSubscriptionStatus = document.getElementById("demo-subscription-status");
 
   if (storage.get("ledgerDataVersion", 0) < 2) {
     savedIds = [];
@@ -261,6 +247,17 @@
   let adjustments = storage.get("adjustments", []);
   let inventoryFifoClosures = storage.get("inventoryFifoClosures", {});
   let inventoryPeriodCounts = storage.get("inventoryPeriodCounts", {});
+  let postedFinancialStatements = storage.get("postedFinancialStatements", []);
+  let demoSubscriptionActive = storage.get("ledgerliftDemoSubscriptionActive", false);
+
+  function renderDemoSubscription() {
+    startDemoSubscription.hidden = demoSubscriptionActive;
+    cancelDemoSubscription.hidden = !demoSubscriptionActive;
+    saveProjectButton.disabled = !demoSubscriptionActive;
+    demoSubscriptionStatus.textContent = demoSubscriptionActive
+      ? "Demo subscription active at $100/month. No real payment has been made."
+      : "No active demo subscription.";
+  }
 
   function invalidateInventoryClosuresFromDate(date) {
     let invalidated = false;
@@ -307,9 +304,6 @@
 
   const analyzerForm = document.getElementById("analyzer-form");
   const transactionText = document.getElementById("transaction-text");
-  const inventoryTransactionFields = document.getElementById("inventory-transaction-fields");
-  const inventoryItemInput = document.getElementById("inventory-item");
-  const inventoryQuantityInput = document.getElementById("inventory-quantity");
   const analyzerStatus = document.getElementById("analyzer-status");
   const analysisPreview = document.getElementById("analysis-preview");
   const analysisTitle = document.getElementById("analysis-title");
@@ -359,7 +353,7 @@
     }
 
     const name = account.toLowerCase();
-    if (/accumulated (depreciation|amortization)|allowance for doubtful|accounts receivable|receivable|cash|checking|savings|bank|inventory|prepaid|machinery|equipment|vehicle|building|land|furniture|supplies on hand/.test(name)) {
+    if (/accumulated (depreciation|amortization)|allowance for doubtful|accounts receivable|receivable|cash|checking|savings|bank|inventory|raw materials?|prepaid|machinery|equipment|vehicle|building|land|furniture|supplies on hand/.test(name)) {
       return "Assets";
     }
     if (/payable|loan|unearned revenue|deferred.*revenue|accrued.*(wage|salary|payroll)|accrued liabilit|liabilit/.test(name)) {
@@ -493,6 +487,31 @@
     return null;
   }
 
+  function getInventoryEvent(text, type, amount) {
+    const quantityPatterns = [
+      /\b(\d+(?:\.\d+)?)\s+(?:units?|items?|pieces?)\s+of\s+([a-z][a-z0-9]*(?:[\s-]+[a-z][a-z0-9]*){0,4}?)(?=\s+(?:for|at|from|to|in|inventory|worth|costing|cost)\b|[,.;]|$)/i,
+      /\b(\d+(?:\.\d+)?)\s+([a-z][a-z0-9]*(?:[\s-]+[a-z][a-z0-9]*){0,3}?)(?=\s+(?:for|at|from|to|in|inventory|worth|costing|cost)\b|[,.;]|$)/i
+    ];
+    let match = null;
+    for (const pattern of quantityPatterns) {
+      match = pattern.exec(text);
+      if (match && !/\$\s*$/.test(text.slice(0, match.index))) break;
+      match = null;
+    }
+
+    if (!match || Number(match[1]) <= 0) {
+      return {
+        error: "For inventory transactions, include a positive quantity and item type in the description, such as \"Bought 5 widgets for $100.\""
+      };
+    }
+    return {
+      type: type,
+      item: match[2].trim(),
+      quantity: Number(match[1]),
+      totalCost: type === "sale" ? 0 : amount
+    };
+  }
+
   function analyzeAdjustmentText(text) {
     const lower = text.toLowerCase();
     const amount = extractAmount(text);
@@ -564,34 +583,8 @@
         error: "Include a positive dollar amount, such as $450 or 450 dollars."
       };
     }
-
-    if (inventoryType) {
-      const item = inventoryItemInput.value.trim();
-      const quantity = Number(inventoryQuantityInput.value);
-      if (!item || !Number.isFinite(quantity) || quantity <= 0) {
-        return { error: "Enter the inventory item and quantity to track its FIFO cost." };
-      }
-
-      if (inventoryType === "sale") {
-        const saleDebit = /credit|invoice|on account|billed/.test(lower)
-          ? "Accounts Receivable"
-          : "Cash";
-        return {
-          amount: amount,
-          lines: [
-            [saleDebit, amount, 0],
-            ["Sales Revenue", 0, amount]
-          ],
-          inventoryEvent: {
-            type: "sale",
-            item: item,
-            quantity: quantity
-          },
-          description: text.trim().slice(0, 80),
-          explanation: "The sale records revenue now. Periodic FIFO calculates and records Cost of Goods Sold when you close the period."
-        };
-      }
-    }
+    const inventoryEvent = inventoryType ? getInventoryEvent(text, inventoryType, amount) : null;
+    if (inventoryEvent && inventoryEvent.error) return inventoryEvent;
 
     let debit;
     let credit;
@@ -629,8 +622,18 @@
       debit = "Cash";
       credit = "Accounts Receivable";
       explanation = "Receiving payment from a customer reduces accounts receivable and increases cash.";
-    } else if (/paid|payment|buy|bought|purchase|expense|rent|utilities|supplies|inventory|bill|invoice|advertis|market|payroll|salary|wage|insurance|cogs|cost of goods sold/.test(lower)) {
-      if (/inventory|goods for sale|goods to sell|items for resale/.test(lower)) {
+    } else if (/sold|sale|sell|sales|revenue|service|consult|fee/.test(lower)) {
+      debit = /credit|invoice|on account|billed/.test(lower) ? "Accounts Receivable" : "Cash";
+      credit = /service|consult|fee/.test(lower) ? "Service Revenue / Fees Earned" : "Sales Revenue";
+      explanation = /credit|invoice|on account|billed/.test(lower)
+        ? "The sale creates accounts receivable and records revenue."
+        : "The cash sale records revenue.";
+    } else if (/paid|payment|buy|bought|purchase|expense|rent|utilities|supplies|inventory|raw materials?|bill|invoice|advertis|market|payroll|salary|wage|insurance|cogs|cost of goods sold/.test(lower)) {
+      if (/raw materials?/.test(lower)) {
+        debit = "Raw Materials";
+        credit = paidOnCredit ? "Accounts Payable" : "Cash";
+        explanation = "Raw material purchases are recorded as an asset against cash or accounts payable.";
+      } else if (inventoryType === "purchase" || inventoryType === "opening") {
         debit = "Inventory";
         credit = inventoryType === "opening"
           ? "Opening Balance Equity"
@@ -696,13 +699,9 @@
       description: text.trim().slice(0, 80),
       explanation: explanation
     };
-    if (inventoryType === "purchase" || inventoryType === "opening") {
-      result.inventoryEvent = {
-        type: inventoryType,
-        item: inventoryItemInput.value.trim(),
-        quantity: Number(inventoryQuantityInput.value),
-        totalCost: amount
-      };
+    if (inventoryEvent) {
+      result.inventoryEvent = inventoryEvent;
+      result.explanation += " FIFO tracks " + inventoryEvent.quantity + " " + inventoryEvent.item + ".";
     }
     return result;
   }
@@ -740,32 +739,6 @@
       analysisLines.append(row);
     });
 
-    if (result.inventoryEvent && result.inventoryEvent.type === "sale") {
-      const heading = document.createElement("tr");
-      heading.className = "account-group-heading";
-      const headingCell = document.createElement("th");
-      headingCell.colSpan = 3;
-      headingCell.textContent = "Period-end FIFO adjustment (pending)";
-      heading.append(headingCell);
-      analysisLines.append(heading);
-
-      [
-        ["Cost of Goods Sold (COGS)", "Calculated at period-end", "\u2014"],
-        ["Inventory", "\u2014", "Calculated at period-end"]
-      ].forEach(function (line) {
-        const row = document.createElement("tr");
-        line.forEach(function (value) {
-          const cell = document.createElement("td");
-          cell.textContent = value;
-          row.append(cell);
-        });
-        analysisLines.append(row);
-      });
-    }
-  }
-
-  function updateInventoryTransactionFields() {
-    inventoryTransactionFields.hidden = getInventoryTransactionType(transactionText.value) === null;
   }
 
   function addJournalEntryLine() {
@@ -1558,6 +1531,8 @@
 
   function renderFinancialStatement() {
     financialStatementOutput.replaceChildren();
+    statementPostAction.hidden = true;
+    statementPostStatus.textContent = "";
 
     const statementNames = {
       income: "Income statement",
@@ -1835,6 +1810,115 @@
       note.textContent += " Review unclassified accounts in the trial balance.";
     }
     financialStatementOutput.append(note);
+    statementPostAction.hidden = false;
+  }
+
+  function renderPostedFinancialStatements() {
+    postedStatementsList.replaceChildren();
+    postedStatementsEmpty.hidden = postedFinancialStatements.length > 0;
+    postedFinancialStatements.slice().reverse().forEach(function (statement) {
+      const article = document.createElement("article");
+      article.className = "card posted-statement";
+      const heading = document.createElement("div");
+      heading.className = "posted-statement-heading";
+      const title = document.createElement("h3");
+      title.textContent = statement.title;
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "delete-entry";
+      removeButton.textContent = "Remove";
+      removeButton.setAttribute("aria-label", "Remove posted " + statement.title);
+      removeButton.addEventListener("click", function () {
+        postedFinancialStatements = postedFinancialStatements.filter(function (item) {
+          return item.id !== statement.id;
+        });
+        storage.set("postedFinancialStatements", postedFinancialStatements);
+        renderPostedFinancialStatements();
+      });
+      heading.append(title, removeButton);
+      article.append(heading);
+
+      const period = document.createElement("p");
+      period.className = "muted";
+      period.textContent = statement.period;
+      article.append(period);
+
+      const table = document.createElement("table");
+      table.className = "statement-table";
+      const head = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      statement.headers.forEach(function (label) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        headerRow.append(cell);
+      });
+      head.append(headerRow);
+      const body = document.createElement("tbody");
+      statement.rows.forEach(function (savedRow) {
+        const row = document.createElement("tr");
+        if (savedRow.isGroupHeading) row.className = "account-group-heading";
+        else if (savedRow.className === "statement-total" || savedRow.className === "statement-grand-total") {
+          row.className = savedRow.className;
+        }
+        savedRow.cells.forEach(function (label) {
+          const cell = document.createElement(savedRow.isGroupHeading ? "th" : "td");
+          cell.textContent = label;
+          if (savedRow.isGroupHeading) cell.colSpan = statement.headers.length;
+          row.append(cell);
+        });
+        body.append(row);
+      });
+      table.append(head, body);
+      article.append(table);
+
+      if (statement.note) {
+        const note = document.createElement("p");
+        note.className = "muted statement-note";
+        note.textContent = statement.note;
+        article.append(note);
+      }
+      postedStatementsList.append(article);
+    });
+  }
+
+  function postCurrentFinancialStatement() {
+    const table = financialStatementOutput.querySelector("table");
+    const title = financialStatementOutput.querySelector("h2");
+    const period = financialStatementOutput.querySelector("p.muted");
+    if (!table || !title || !period) {
+      statementPostStatus.textContent = "Prepare a financial statement before posting it.";
+      return;
+    }
+
+    const headers = Array.prototype.map.call(table.querySelectorAll("thead th"), function (cell) {
+      return cell.textContent;
+    });
+    const rows = Array.prototype.map.call(table.querySelectorAll("tbody tr"), function (row) {
+      return {
+        isGroupHeading: row.classList.contains("account-group-heading"),
+        className: row.classList.contains("statement-grand-total")
+          ? "statement-grand-total"
+          : row.classList.contains("statement-total")
+            ? "statement-total"
+            : "",
+        cells: Array.prototype.map.call(row.cells, function (cell) {
+          return cell.textContent;
+        })
+      };
+    });
+    postedFinancialStatements.push({
+      id: Date.now(),
+      title: title.textContent,
+      period: period.textContent,
+      headers: headers,
+      rows: rows,
+      note: financialStatementOutput.querySelector(".statement-note").textContent,
+      postedAt: new Date().toISOString()
+    });
+    storage.set("postedFinancialStatements", postedFinancialStatements);
+    renderPostedFinancialStatements();
+    statementPostStatus.textContent = "Statement posted below and saved in this browser.";
   }
 
   function getClosingEntryLines() {
@@ -2044,6 +2128,10 @@
       projectNameForm.reportValidity();
       return;
     }
+    if (!demoSubscriptionActive) {
+      projectStatus.textContent = "Start the demo subscription before saving a project.";
+      return;
+    }
 
     projectName = projectNameInput.value.trim();
     if (!projectName) {
@@ -2095,6 +2183,18 @@
   statementPeriod.addEventListener("change", renderFinancialStatement);
   statementEndDate.addEventListener("change", renderFinancialStatement);
   postInventoryFifo.addEventListener("click", postPeriodicFifoAdjustment);
+  postFinancialStatement.addEventListener("click", postCurrentFinancialStatement);
+  startDemoSubscription.addEventListener("click", function () {
+    demoSubscriptionActive = true;
+    storage.set("ledgerliftDemoSubscriptionActive", demoSubscriptionActive);
+    renderDemoSubscription();
+  });
+  cancelDemoSubscription.addEventListener("click", function () {
+    demoSubscriptionActive = false;
+    storage.set("ledgerliftDemoSubscriptionActive", demoSubscriptionActive);
+    renderDemoSubscription();
+    demoSubscriptionStatus.textContent = "Demo subscription canceled. No real payment was made.";
+  });
   analyzerForm.addEventListener("submit", function (event) {
     event.preventDefault();
     if (!analyzerForm.checkValidity()) {
@@ -2108,10 +2208,8 @@
       analyzedTransaction = null;
       analysisPreview.hidden = true;
       analyzerStatus.textContent = "";
-      updateInventoryTransactionFields();
     });
   });
-  transactionText.addEventListener("input", updateInventoryTransactionFields);
   useAnalyzedEntry.addEventListener("click", function () {
     if (!analyzedTransaction) return;
 
@@ -2194,7 +2292,8 @@
   addJournalEntryLine();
   salesDate.value = "";
   statementEndDate.value = todayForInput();
-  updateInventoryTransactionFields();
+  renderPostedFinancialStatements();
+  renderDemoSubscription();
   renderAccountOptions();
   renderProjectAccounts();
   renderPostedTransactions();

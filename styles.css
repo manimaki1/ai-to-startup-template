@@ -59,75 +59,62 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   color: #fffaf0;
   text-decoration: none;
 }
-.site-header nav {
+.site-menu {
+  position: relative;
+  margin-left: auto;
+}
+.site-menu summary {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.site-header nav a {
+  align-items: center;
+  gap: 10px;
   padding: 8px 12px;
+  border: 1px solid #6f8b79;
   border-radius: 999px;
-  color: #dfe6d6;
-  text-decoration: none;
-  font-weight: 500;
-  transition: color 160ms ease, background 160ms ease;
-}
-.site-header nav a:hover {
   color: #fffaf0;
-  background: #315a45;
-}
-.site-header nav a[aria-current="page"] {
-  color: #17382a;
-  background: #e9e3cf;
-}
-
-.workflow-progress {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 28px;
-  padding: 8px;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  scrollbar-width: thin;
-}
-#workflow-progress[hidden] { display: none; }
-.workflow-progress a {
-  display: inline-flex;
-  flex: 1 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: max-content;
-  padding: 8px 12px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.9rem;
   font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.site-menu summary::-webkit-details-marker { display: none; }
+.site-menu summary::after {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  content: "";
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 160ms ease;
+}
+.site-menu[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.site-menu summary:hover { background: #315a45; }
+.site-menu > nav {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 20;
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  width: min(280px, calc(100vw - 32px));
+  max-height: min(75vh, 640px);
+  padding: 8px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+.site-menu[open] > nav { display: flex; }
+.site-menu nav a {
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--text);
+  font-weight: 500;
   text-decoration: none;
-  transition: background 160ms ease, color 160ms ease;
 }
-.workflow-progress a:hover { background: var(--surface-hover); color: var(--text); }
-.workflow-progress a[aria-current="step"] {
-  background: var(--brand);
-  color: #fffaf0;
-}
-.workflow-progress a.is-complete { color: #315a45; }
-.workflow-progress .step-number {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  line-height: 1;
-}
-.workflow-progress a[aria-current="step"] .step-number {
-  border-color: rgba(255, 255, 255, 0.7);
+.site-menu nav a:hover,
+.site-menu nav a[aria-current="page"] {
+  background: var(--surface-hover);
 }
 
 /* ---------- Page layout ---------- */
@@ -848,6 +835,17 @@ main > section[data-view] > h1 {
   font-size: 1.35rem;
 }
 .financial-statement > .muted { margin: 0 0 18px; }
+.statement-post-action { margin: 16px 0 24px; }
+.statement-post-action .form-status { margin: 8px 0 0; }
+.posted-statements { margin-top: 24px; }
+.posted-statements > h2 { font-size: 1.35rem; }
+.posted-statement { margin-top: 16px; overflow-x: auto; }
+.posted-statement-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.posted-statement-heading h3 { margin: 0; }
+.posted-statement > .muted { margin: 8px 0; }
+.subscription-card { max-width: 640px; margin-top: 20px; }
+.subscription-price { font-size: 1.25rem; }
+.subscription-price strong { font-size: 2rem; }
 .inventory-periodic-table-scroll { overflow-x: auto; }
 .inventory-periodic { margin-top: 20px; }
 .inventory-periodic input {
@@ -906,15 +904,7 @@ main > section[data-view] > h1 {
 /* ---------- Small screens (phones) ---------- */
 @media (max-width: 600px) {
   .site-header { padding: 10px 16px; }
-  .site-header nav { gap: 2px; }
-  .site-header nav a { padding: 7px 9px; font-size: 0.9rem; }
   main { padding: 22px 16px 48px; }
-  .workflow-progress {
-    justify-content: flex-start;
-    margin-bottom: 20px;
-    border-radius: 16px;
-  }
-  .workflow-progress a { flex: 0 0 auto; }
   .hero {
     grid-template-columns: 1fr;
     gap: 24px;
