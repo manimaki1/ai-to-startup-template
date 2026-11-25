@@ -255,7 +255,7 @@
     cancelDemoSubscription.hidden = !demoSubscriptionActive;
     saveProjectButton.disabled = !demoSubscriptionActive;
     demoSubscriptionStatus.textContent = demoSubscriptionActive
-      ? "Demo subscription active at $100/month. No real payment has been made."
+      ? "Demo subscription active at $30/month. No real payment has been made."
       : "No active demo subscription.";
   }
 
