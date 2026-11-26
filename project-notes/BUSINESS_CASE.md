@@ -65,3 +65,5 @@ The main advantage of using these models is the allowance for scalability. As de
 One of the biggest risks that comes with using the software is incorrect financial information. One missed incorrect entry would affect the whole accounting process and could lead business owners and decision-makers to make poor judgments based on the incorrect entry. To reduce this risk I would implement error notifications if anything looks out of place, a validation check, and a reccomendation to review section before statements are posted.
 
 Another risk that comes with the platform is the potential for leaked information. The platform would rely heavily on third party services that store senstive data, such as, revenues, expenses, bank transactions, and potentially customer information. To prevent this I would implement secure login systems(such as two factor authentication), restricted access for anyone who signs up, and monitor the security regularily. I would also ensure that any customer data is only available to authorized users. 
+
+AI Disclosure: I used ChatGPT to help me connect ideas and build a framework for my writing.
