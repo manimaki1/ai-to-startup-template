@@ -113,6 +113,12 @@ Keep this up to date as you go — a few lines per work session is enough. It's 
 
 Everything we wanted but faked or left out — real logins, a real database, payments, security, moderation, an app, staff, etc. For each one, say **why** it's needed and roughly **how hard or expensive** you think it would be.
 
+1. A real database where information could actually be stored and accessed if there was a failure. The prototype just deletes everything currently if you erase so it would need somewhere to store all of the data. For a small business like mine, I think it would be pretty easy and cheap to get a database up and running. 
+
+2. A payment system to charge clients for the subscription fee. The real version would cost money to use so there would need to be a system in place to collect payments. I would start out using stripe, which for my business would only need the basic setup that costs $0 to use and takes a cut on payments made to me.
+
+3. I would want to add an AI agent that can review the trial balances to check for double entries or find discrepancies in any financial information. While the website is very easy to use, human error is very possible, so I'd like to avoid that as much as possible. I think this would be the most difficult and expensive task as it would cost a lot to build and maintain the AI platform and implementing it would take time to build. 
+
 | Feature we faked or skipped | Why a real company would need it | How hard / expensive? |
 |---|---|---|
 | | | |
@@ -120,5 +126,10 @@ Everything we wanted but faked or left out — real logins, a real database, pay
 ## Reflection (fill in at the end)
 
 1. What surprised you most about building software with AI?
+What surprised me most about building software with AI was how able copilot actually was. When building the website, I would watch the code do exactly what I has asked it to do for the webstite and then see on the website the changes it had made. I was impressed with how quickly I could make a fix on something that I didn't want. 
+
 2. Which parts were easy, and which were hard? Why do you think that is?
+The easy part was making small fixes to little things on the website that I could see were either not working or I didn't like, such as changing the colour or fixing a button that wouldn't work. The harder part was when a process wasn't working, figuring out where it went wrong and how to get copilot to fix the issue. There was multiple times where I needed to make the process very specific and it would take multiple prompts to get copilot to make what I actually needed. For example, because the site is desgined for small businesses, I wanted it to assume a periodic FIFO inventory system. It took many prompts to get copilot to do this without messing with the rest of the process. I think the difference in the difficulty is mainly just the tasks I asked it to do. Fixing a button that doesn't work is very simple, but implementing an inventory system into an entire process is a more daunting task. 
+
 3. If a competitor had the same AI tool, how long would it take them to copy your site?
+It took me around 6 hours to get my site to what it is now so I would assume someone with similar intelligence to my own, it would take them roughly the same. However, with all my ideas that I would want it a real model of my website, it would take many more hours. 
