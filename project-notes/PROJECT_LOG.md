@@ -4,7 +4,7 @@ Keep this up to date as you go — a few lines per work session is enough. It's 
 
 **Team name:Mani's Team**
 **Startup name:LedgerLift**
-**Live site link:**
+**Live site link:https://manimaki1.github.io/ai-to-startup-template/**
 
 ---
 
